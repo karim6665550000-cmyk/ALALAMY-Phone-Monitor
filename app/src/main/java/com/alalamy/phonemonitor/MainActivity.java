@@ -23,8 +23,8 @@ public class MainActivity extends Activity {
     private LinearLayout dashboard;
     private int current;
 
-    private final String[] names = {"الرئيسية", "الجهاز", "الشبكة", "الاستهلاك", "التنظيف"};
-    private final String[] symbols = {"⌂", "◉", "⌁", "▥", "✦"};
+    private final String[] names = {"الرئيسية", "الجهاز", "الشبكة", "الاستهلاك", "التنظيف", "المساعد"};
+    private final String[] symbols = {"⌂", "◉", "⌁", "▥", "✦", "AI"};
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -35,7 +35,7 @@ public class MainActivity extends Activity {
         ui = new Ui(this);
         pages = new Page[] {
                 new StatusPage(this), new NetworkPage(this),
-                new UsagePage(this), new CleanerPage(this) };
+                new UsagePage(this), new CleanerPage(this), new AIPage(this) };
         if (state != null) current = state.getInt("tab", 0);
         buildScreen();
     }
@@ -160,7 +160,7 @@ public class MainActivity extends Activity {
                 {"الوقت المقضي على هاتفك", "إحصاءات الاستخدام المتاحة", "◷", "#00A86B", "3"},
                 {"استخدام البيانات", "بيانات الهاتف والواي فاي", "▥", "#7951D5", "3"},
                 {"سرعة الإنترنت", "اختبار الاتصال والشبكة", "◉", "#A64B12", "2"},
-                {"حالة البطارية", "الشحن والحرارة والصحة", "▰", "#008C83", "1"}
+                {"حالة البطارية", "الشحن والحرارة والصحة", "▰", "#008C83", "1"},\n                {"ALALAMY AI", "مساعدك الذكي باللهجة المصرية", "AI", "#6B4EFF", "5"}
         };
         for (int i = 0; i < items.length; i++) {
             if (i % 2 == 0) {
@@ -260,7 +260,7 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    @Override protected void onSaveInstanceState(Bundle state) {
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {\n        super.onActivityResult(requestCode, resultCode, data);\n        if (pages != null && pages.length > 4) ((AIPage) pages[4]).onSpeechResult(requestCode, resultCode, data);\n    }\n\n    @Override protected void onDestroy() {\n        if (pages != null && pages.length > 4) ((AIPage) pages[4]).release();\n        super.onDestroy();\n    }\n\n    @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putInt("tab", current);
     }
