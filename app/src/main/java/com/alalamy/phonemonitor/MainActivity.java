@@ -2,7 +2,6 @@ package com.alalamy.phonemonitor;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -30,13 +29,12 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
-        getWindow().getDecorView().setSystemUiVisibility(
-                0);
+        getWindow().getDecorView().setSystemUiVisibility(0);
         ui = new Ui(this);
         pages = new Page[] {
                 new StatusPage(this), new NetworkPage(this),
                 new UsagePage(this), new CleanerPage(this) };
-        if (state != null) current = state.getInt("tab", 0);
+        if (state != null) current = Math.max(0, Math.min(4, state.getInt("tab", 0)));
         buildScreen();
     }
 
@@ -98,6 +96,8 @@ public class MainActivity extends Activity {
             tab.setGravity(Gravity.CENTER);
             tab.setLineSpacing(ui.dp(2), 1.0f);
             tab.setPadding(ui.dp(2), ui.dp(6), ui.dp(2), ui.dp(6));
+            tab.setMinHeight(ui.dp(52));
+            tab.setContentDescription(names[i]);
             tab.setOnClickListener(v -> open(index));
             tabs[i] = tab;
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0,
@@ -111,6 +111,7 @@ public class MainActivity extends Activity {
             page.root.setPadding(ui.dp(17), ui.dp(17), ui.dp(17), ui.dp(28));
             page.root.setClipToPadding(false);
             page.root.setBackgroundColor(Ui.PAGE);
+            page.root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         }
         dashboard = createDashboard();
         setContentView(screen);
@@ -123,44 +124,36 @@ public class MainActivity extends Activity {
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         root.setBackgroundColor(Ui.PAGE);
 
-        TextView greeting = makeText("مرحباً بك في العالمي", 18, Ui.INK, true);
+        TextView greeting = makeText("مرحباً بك في العالمي", 20, Ui.INK, true);
         root.addView(greeting);
-        TextView sub = makeText("كل أدوات متابعة هاتفك في مكان واحد", 12, Ui.MUTED, false);
+        TextView sub = makeText("مراقبة ذكية لحالة هاتفك في مكان واحد", 12, Ui.MUTED, false);
         sub.setPadding(0, ui.dp(3), 0, ui.dp(12));
         root.addView(sub);
 
-        TextView cleanCircle = makeText("اضغط هنا لـ", 19, Ui.INK, true);
+        TextView cleanCircle = makeText("RAM\nمراقبة الذاكرة", 19, Ui.INK, true);
         cleanCircle.setGravity(Gravity.CENTER);
-        cleanCircle.setBackground(gradient(Color.rgb(24, 24, 26), Color.rgb(34, 34, 36), 1000));
-        GradientDrawable ring = gradient(Color.WHITE, Color.rgb(250, 250, 252), 1000);
-        ring.setStroke(ui.dp(7), Color.rgb(0, 229, 255));
-        ring = gradient(Color.rgb(13, 25, 48), Color.rgb(20, 17, 48), 1000);
+        GradientDrawable ring = gradient(Color.rgb(13, 25, 48), Color.rgb(20, 17, 48), 1000);
         ring.setStroke(ui.dp(7), Color.rgb(0, 229, 255));
         cleanCircle.setBackground(ring);
         cleanCircle.setElevation(ui.dp(5));
         cleanCircle.setOnClickListener(v -> open(4));
-        LinearLayout.LayoutParams circleParams = new LinearLayout.LayoutParams(ui.dp(210), ui.dp(210));
+        LinearLayout.LayoutParams circleParams = new LinearLayout.LayoutParams(ui.dp(204), ui.dp(204));
         circleParams.gravity = Gravity.CENTER_HORIZONTAL;
         circleParams.topMargin = ui.dp(12);
         circleParams.bottomMargin = ui.dp(20);
         root.addView(cleanCircle, circleParams);
-        TextView cleanWord = makeText("تنظيف", 27, Ui.BLUE, true);
-        cleanWord.setGravity(Gravity.CENTER);
-        cleanWord.setOnClickListener(v -> open(4));
-        root.addView(cleanWord, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(42)));
 
         addSection(root, "أدوات الهاتف");
         LinearLayout row = null;
         String[][] items = {
-                {"فحص شامل", "افتح لمتابعة حالة الجهاز", "◉", "#087FCE", "1"},
-                {"حذف المخلفات", "فحص الملفات المؤقتة", "▣", "#F07819", "4"},
-                {"الملفات الكبيرة", "راجع الملفات قبل حذفها", "▰", "#2867D9", "4"},
-                {"مساحة التخزين", "المستخدم والمتاح من المساحة", "▤", "#E6A000", "1"},
-                {"الوقت المقضي على هاتفك", "إحصاءات الاستخدام المتاحة", "◷", "#00A86B", "3"},
-                {"استخدام البيانات", "بيانات الهاتف والواي فاي", "▥", "#7951D5", "3"},
-                {"سرعة الإنترنت", "اختبار الاتصال والشبكة", "◉", "#A64B12", "2"},
-                {"حالة البطارية", "الشحن والحرارة والصحة", "▰", "#008C83", "1"}
+                {"حالة الجهاز", "البطارية والحرارة والتخزين", "◉", "#087FCE", "1"},
+                {"مراقبة RAM", "الذاكرة المستخدمة والمتاحة", "▣", "#F07819", "4"},
+                {"معلومات الهاتف", "الشركة والطراز وإصدار Android", "▰", "#2867D9", "1"},
+                {"مساحة التخزين", "المساحة المستخدمة والمتاحة", "▤", "#E6A000", "1"},
+                {"استهلاك بيانات الهاتف", "متابعة استهلاك الباقة", "◷", "#00A86B", "3"},
+                {"استهلاك Wi-Fi", "متابعة بيانات الشبكة اللاسلكية", "▥", "#7951D5", "3"},
+                {"سرعة الشبكة", "سرعة الرفع والتنزيل الحالية", "◉", "#A64B12", "2"},
+                {"حالة البطارية", "مستوى الشحن ودرجة الحرارة", "▰", "#008C83", "1"}
         };
         for (int i = 0; i < items.length; i++) {
             if (i % 2 == 0) {
@@ -173,11 +166,11 @@ public class MainActivity extends Activity {
             LinearLayout tile = makeTile(items[i][0], items[i][1], items[i][2],
                     Color.parseColor(items[i][3]), () -> open(target));
             LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(0,
-                    ui.dp(166), 1);
+                    ui.dp(158), 1);
             tileParams.setMargins(ui.dp(5), ui.dp(5), ui.dp(5), ui.dp(7));
             row.addView(tile, tileParams);
         }
-        TextView footer = makeText("ALALAMY  •  أدوات ذكية لمتابعة هاتفك", 10, Ui.MUTED, false);
+        TextView footer = makeText("ALALAMY  •  أدوات موثوقة لمتابعة هاتفك", 10, Ui.MUTED, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, ui.dp(14), 0, 0);
         root.addView(footer);
@@ -202,12 +195,12 @@ public class MainActivity extends Activity {
         TextView icon = makeText(symbol, 23, WHITE, true);
         icon.setGravity(Gravity.CENTER);
         icon.setBackground(gradient(color, Color.rgb(0, 229, 255), 100));
-        tile.addView(icon, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
+        tile.addView(icon, new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
 
-        TextView heading = makeText(title, 15, Ui.INK, true);
-        heading.setPadding(0, ui.dp(10), 0, ui.dp(2));
+        TextView heading = makeText(title, 14, Ui.INK, true);
+        heading.setPadding(0, ui.dp(9), 0, ui.dp(2));
         tile.addView(heading);
-        TextView description = makeText(detail, 11, Ui.MUTED, false);
+        TextView description = makeText(detail, 10, Ui.MUTED, false);
         description.setMaxLines(2);
         tile.addView(description);
         tile.setOnClickListener(v -> action.run());
@@ -248,9 +241,7 @@ public class MainActivity extends Activity {
         super.onPause();
     }
 
-
-    @Override
-    public void onBackPressed() {
+    @Override public void onBackPressed() {
         new AlertDialog.Builder(this)
                 .setTitle("ALALAMY SYSTEM")
                 .setMessage("هل أنت متأكد أنك تريد الخروج من تطبيق العالمي؟")
@@ -261,6 +252,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (pages != null && current > 0) pages[current - 1].hide();
         super.onDestroy();
     }
 
