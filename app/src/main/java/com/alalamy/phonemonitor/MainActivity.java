@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
         header.setPadding(ui.dp(20), ui.dp(13), ui.dp(20), ui.dp(13));
         header.setBackground(gradient(Color.rgb(5, 12, 32), Color.rgb(13, 29, 58), 0));
         LinearLayout brand = ui.column();
-        TextView brandName = makeText("العالمي", 23, Ui.INK, true);
+        TextView brandName = makeText("فخرى العالمى", 23, Ui.INK, true);
         TextView brandSub = makeText("ALALAMY  •  PHONE MONITOR", 10, Ui.BLUE, true);
         brand.addView(brandName);
         brand.addView(brandSub);
@@ -124,7 +124,7 @@ public class MainActivity extends Activity {
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         root.setBackgroundColor(Ui.PAGE);
 
-        TextView greeting = makeText("مرحباً بك في العالمي", 20, Ui.INK, true);
+        TextView greeting = makeText("مرحباً بك في فخرى العالمى", 20, Ui.INK, true);
         root.addView(greeting);
         TextView sub = makeText("مراقبة ذكية لحالة هاتفك في مكان واحد", 12, Ui.MUTED, false);
         sub.setPadding(0, ui.dp(3), 0, ui.dp(12));
@@ -173,7 +173,7 @@ public class MainActivity extends Activity {
             tileParams.setMargins(ui.dp(5), ui.dp(5), ui.dp(5), ui.dp(7));
             row.addView(tile, tileParams);
         }
-        TextView footer = makeText("ALALAMY  •  أدوات موثوقة لمتابعة هاتفك", 10, Ui.MUTED, false);
+        TextView footer = makeText("فخرى العالمى  •  ALALAMY PHONE MONITOR", 10, Ui.MUTED, true);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, ui.dp(14), 0, 0);
         root.addView(footer);
