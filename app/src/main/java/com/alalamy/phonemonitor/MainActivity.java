@@ -64,7 +64,7 @@ public class MainActivity extends Activity {
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(ui.dp(20), ui.dp(13), ui.dp(20), ui.dp(13));
-        header.setBackgroundColor(Color.BLACK);
+        header.setBackground(gradient(Color.rgb(5, 12, 32), Color.rgb(13, 29, 58), 0));
         LinearLayout brand = ui.column();
         TextView brandName = makeText("العالمي", 23, Ui.INK, true);
         TextView brandSub = makeText("ALALAMY  •  PHONE MONITOR", 10, Ui.BLUE, true);
@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         TextView mark = makeText("A", 22, WHITE, true);
         mark.setGravity(Gravity.CENTER);
-        mark.setBackground(gradient(Color.rgb(20, 132, 225), Color.rgb(7, 93, 181), 16));
+        mark.setBackground(gradient(Color.rgb(0, 229, 255), Color.rgb(111, 74, 255), 16));
         header.addView(mark, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
         screen.addView(header);
 
@@ -132,8 +132,8 @@ public class MainActivity extends Activity {
         cleanCircle.setGravity(Gravity.CENTER);
         cleanCircle.setBackground(gradient(Color.rgb(24, 24, 26), Color.rgb(34, 34, 36), 1000));
         GradientDrawable ring = gradient(Color.WHITE, Color.rgb(250, 250, 252), 1000);
-        ring.setStroke(ui.dp(8), Color.rgb(0, 196, 165));
-        cleanCircle.setBackground(ring);
+        ring.setStroke(ui.dp(7), Color.rgb(0, 229, 255));
+        ring = gradient(Color.rgb(13, 25, 48), Color.rgb(20, 17, 48), 1000);\n        ring.setStroke(ui.dp(7), Color.rgb(0, 229, 255));\n        cleanCircle.setBackground(ring);
         cleanCircle.setElevation(ui.dp(5));
         cleanCircle.setOnClickListener(v -> open(4));
         LinearLayout.LayoutParams circleParams = new LinearLayout.LayoutParams(ui.dp(210), ui.dp(210));
@@ -191,14 +191,14 @@ public class MainActivity extends Activity {
         LinearLayout tile = ui.column();
         tile.setPadding(ui.dp(13), ui.dp(12), ui.dp(13), ui.dp(12));
         GradientDrawable bg = ui.rounded(Ui.CARD, 17);
-        bg.setStroke(ui.dp(1), Color.rgb(48, 48, 51));
+        bg.setStroke(ui.dp(1), Color.rgb(31, 78, 119));
         tile.setBackground(bg);
         tile.setElevation(ui.dp(3));
         tile.setGravity(Gravity.RIGHT);
 
         TextView icon = makeText(symbol, 23, WHITE, true);
         icon.setGravity(Gravity.CENTER);
-        icon.setBackground(gradient(color, color, 100));
+        icon.setBackground(gradient(color, Color.rgb(0, 229, 255), 100));
         tile.addView(icon, new LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)));
 
         TextView heading = makeText(title, 15, Ui.INK, true);
