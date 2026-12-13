@@ -23,26 +23,28 @@ class UsagePage extends Page {
     private int period = 0;
     private int generation = 0;
 
-    UsagePage(MainActivity activity) { super(activity); }
-
     private static class AppUsage {
         String name;
         long mobile, wifi;
     }
 
+    UsagePage(MainActivity activity) { super(activity); }
+
     @Override void show() {
+        generation++;
         root.removeAllViews();
         root.addView(ui.title("استهلاك الإنترنت"));
         if (!hasAccess()) {
-            ui.card(root, "مطلوب إذن", "فعّل «الوصول إلى بيانات الاستخدام»",
-                    "افتح الإعدادات، اختر «العالمي»، فعّل الإذن ثم ارجع إلى التطبيق.");
-            root.addView(ui.button("فتح الإعدادات", () -> {
+            ui.card(root, "مطلوب إذن خاص", "الوصول إلى بيانات الاستخدام",
+                    "هذا الإذن يسمح بقراءة إحصاءات الشبكة التي يوفرها Android. لن يتم جمع بياناتك أو إرسالها إلى خادم.");
+            root.addView(ui.button("فتح إعدادات الإذن", () -> {
                 try {
                     activity.startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
                 } catch (Exception ignored) { }
             }));
             return;
         }
+
         String[] names = {"اليوم", "آخر 7 أيام", "هذا الشهر"};
         for (int i = 0; i < names.length; i++) {
             final int index = i;
@@ -57,26 +59,57 @@ class UsagePage extends Page {
         final int request = ++generation;
         final long start = startOf(period);
         final long end = System.currentTimeMillis();
-        new Thread(() -> {
-            NetworkStatsManager stats =
-                    (NetworkStatsManager) activity.getSystemService(Context.NETWORK_STATS_SERVICE);
-            long mobile = total(stats, ConnectivityManager.TYPE_MOBILE, start, end);
-            long wifi = total(stats, ConnectivityManager.TYPE_WIFI, start, end);
-            List<AppUsage> apps = perApp(stats, start, end);
+        Thread worker = new Thread(() -> {
+            long mobile = -1;
+            long wifi = -1;
+            List<AppUsage> apps = new ArrayList<>();
+            String error = null;
+            try {
+                NetworkStatsManager stats = (NetworkStatsManager)
+                        activity.getSystemService(Context.NETWORK_STATS_SERVICE);
+                if (stats == null) {
+                    error = "خدمة إحصاءات الشبكة غير متاحة على هذا الجهاز";
+                } else {
+                    mobile = total(stats, ConnectivityManager.TYPE_MOBILE, start, end);
+                    wifi = total(stats, ConnectivityManager.TYPE_WIFI, start, end);
+                    apps = perApp(stats, start, end);
+                }
+            } catch (SecurityException e) {
+                error = "Android لم يسمح بقراءة إحصاءات الشبكة. تحقق من الإذن.";
+            } catch (RuntimeException e) {
+                error = "تعذر قراءة بيانات الاستهلاك على هذا الإصدار من Android.";
+            }
+
+            final long resultMobile = mobile;
+            final long resultWifi = wifi;
+            final List<AppUsage> resultApps = apps;
+            final String resultError = error;
             activity.runOnUiThread(() -> {
-                if (request != generation) return;
+                if (request != generation || activity.isFinishing()) return;
                 root.removeView(loading);
-                ui.card(root, "بيانات الهاتف (الباقة)", format(mobile),
-                        "تنزيل ورفع معاً. قد يختلف قليلاً عن حساب شركة المحمول");
-                ui.card(root, "الواي فاي", format(wifi), "تنزيل ورفع معاً");
+                if (resultError != null) {
+                    ui.card(root, "تعذر إكمال الفحص", "حاول مرة أخرى", resultError);
+                    root.addView(ui.button("إعادة المحاولة", this::show));
+                    return;
+                }
+                ui.card(root, "بيانات الهاتف", format(resultMobile),
+                        "إجمالي التنزيل والرفع خلال الفترة المحددة");
+                ui.card(root, "شبكة Wi-Fi", format(resultWifi),
+                        "إجمالي التنزيل والرفع خلال الفترة المحددة");
                 root.addView(ui.title("أكثر التطبيقات استهلاكاً"));
-                if (apps.isEmpty()) ui.card(root, "التطبيقات", "لا توجد بيانات", "لم يسجل النظام استهلاكاً");
-                for (AppUsage app : apps) {
+                if (resultApps.isEmpty()) {
+                    ui.card(root, "التطبيقات", "لا توجد بيانات ظاهرة",
+                            "قد لا يعرض النظام إحصاءات لكل التطبيقات على هذا الهاتف.");
+                }
+                for (AppUsage app : resultApps) {
                     ui.card(root, app.name, Ui.size(app.mobile + app.wifi),
-                            "الباقة: " + Ui.size(app.mobile) + " • الواي فاي: " + Ui.size(app.wifi));
+                            "بيانات الهاتف: " + Ui.size(app.mobile)
+                                    + " • Wi-Fi: " + Ui.size(app.wifi));
                 }
             });
-        }).start();
+        }, "AlAlamy-Network-Usage");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     @Override void hide() {
@@ -84,14 +117,17 @@ class UsagePage extends Page {
     }
 
     private static String format(long bytes) {
-        return bytes < 0 ? "غير متاح على هذا الإصدار" : Ui.size(bytes);
+        return bytes < 0 ? "غير متاح" : Ui.size(bytes);
     }
 
     private boolean hasAccess() {
         AppOpsManager ops = (AppOpsManager) activity.getSystemService(Context.APP_OPS_SERVICE);
+        if (ops == null) return false;
         int mode = Build.VERSION.SDK_INT >= 29
-                ? ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), activity.getPackageName())
-                : ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), activity.getPackageName());
+                ? ops.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
+                        Process.myUid(), activity.getPackageName())
+                : ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,
+                        Process.myUid(), activity.getPackageName());
         return mode == AppOpsManager.MODE_ALLOWED;
     }
 
@@ -125,8 +161,10 @@ class UsagePage extends Page {
             usage.name = appName(byUid.keyAt(i));
             apps.add(usage);
         }
-        Collections.sort(apps, (a, b) -> Long.compare(b.mobile + b.wifi, a.mobile + a.wifi));
-        return apps.size() > APP_LIMIT ? new ArrayList<>(apps.subList(0, APP_LIMIT)) : apps;
+        Collections.sort(apps, (a, b) ->
+                Long.compare(b.mobile + b.wifi, a.mobile + a.wifi));
+        return apps.size() > APP_LIMIT
+                ? new ArrayList<>(apps.subList(0, APP_LIMIT)) : apps;
     }
 
     private static void collect(NetworkStatsManager stats, int type, long start, long end,
@@ -145,7 +183,7 @@ class UsagePage extends Page {
                 else usage.wifi += bytes;
             }
         } catch (Exception ignored) {
-            // بعض الإصدارات لا تسمح بقراءة هذا النوع
+            // بعض الأجهزة لا تعرض كل أنواع الإحصاءات.
         }
     }
 
@@ -155,9 +193,10 @@ class UsagePage extends Page {
         if (uid == Process.SYSTEM_UID) return "نظام Android";
         PackageManager manager = activity.getPackageManager();
         String[] packages = manager.getPackagesForUid(uid);
-        if (packages == null || packages.length == 0) return "خدمة النظام " + uid;
+        if (packages == null || packages.length == 0) return "خدمة نظام";
         try {
-            return manager.getApplicationLabel(manager.getApplicationInfo(packages[0], 0)).toString();
+            return manager.getApplicationLabel(
+                    manager.getApplicationInfo(packages[0], 0)).toString();
         } catch (PackageManager.NameNotFoundException e) {
             return packages[0];
         }
