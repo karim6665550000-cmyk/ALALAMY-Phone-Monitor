@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
         TextView headline = makeText("كل حالة جهازك…", 21, WHITE, true);
         headline.setPadding(0, ui.dp(13), 0, 0);
         hero.addView(headline);
-        TextView description = makeText("معلومات واضحة وأدوات ذكية لمتابعة الأداء يومياً",
+        TextView description = makeText("معلومات واضحة وأدوات ذكية لمتابعة أداء هاتفك يومياً",
                 12, Color.rgb(190, 211, 237), false);
         description.setPadding(0, ui.dp(3), 0, 0);
         hero.addView(description);
