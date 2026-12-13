@@ -89,21 +89,44 @@ class Ui {
     /** يضيف بطاقة ويعيد نص القيمة حتى يمكن تحديثه لاحقاً. */
     TextView card(LinearLayout parent, String title, String value, String detail) {
         LinearLayout card = column();
-        card.setPadding(dp(18), dp(16), dp(18), dp(16));
-        GradientDrawable surface = rounded(Color.WHITE, 18);
-        surface.setStroke(dp(1), Color.rgb(231, 237, 245));
+        card.setPadding(dp(17), dp(15), dp(17), dp(15));
+        GradientDrawable surface = rounded(Color.WHITE, 20);
+        surface.setStroke(dp(1), Color.rgb(229, 236, 246));
         card.setBackground(surface);
-        card.setElevation(dp(2));
+        card.setElevation(dp(3));
         card.setClipToOutline(true);
+
+        LinearLayout headingRow = new LinearLayout(context);
+        headingRow.setGravity(Gravity.CENTER_VERTICAL);
+        headingRow.setOrientation(LinearLayout.HORIZONTAL);
+        TextView marker = label("●", 8, BLUE, true);
+        marker.setGravity(Gravity.CENTER);
+        marker.setBackground(rounded(Color.rgb(232, 242, 255), 20));
+        marker.setPadding(dp(8), dp(7), dp(8), dp(7));
+        headingRow.addView(marker);
         TextView heading = label(title, 13, MUTED, true);
-        card.addView(heading);
-        TextView valueView = label(value, 18, INK, true);
+        LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+        headingParams.setMargins(dp(9), 0, 0, 0);
+        headingRow.addView(heading, headingParams);
+        card.addView(headingRow);
+
+        TextView valueView = label(value, 19, INK, true);
         valueView.setLineSpacing(dp(2), 1.0f);
-        card.addView(valueView, spaced(5, 0));
+        card.addView(valueView, spaced(10, 0));
+
+        View divider = new View(context);
+        divider.setBackgroundColor(Color.rgb(239, 243, 248));
+        LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        dividerParams.topMargin = dp(11);
+        dividerParams.bottomMargin = dp(9);
+        card.addView(divider, dividerParams);
+
         TextView description = label(detail, 12, MUTED, false);
-        description.setLineSpacing(dp(2), 1.0f);
-        card.addView(description, spaced(5, 0));
-        parent.addView(card, spaced(0, 12));
+        description.setLineSpacing(dp(3), 1.0f);
+        card.addView(description);
+        parent.addView(card, spaced(0, 13));
         return valueView;
     }
 }
