@@ -22,8 +22,8 @@ public class MainActivity extends Activity {
     private LinearLayout dashboard;
     private int current;
 
-    private final String[] names = {"الرئيسية", "الجهاز", "الشبكة", "الاستهلاك", "التنظيف", "التشخيص"};
-    private final String[] symbols = {"⌂", "◉", "⌁", "▥", "✦", "⚙"};
+    private final String[] names = {"الرئيسية", "الجهاز", "الشبكة", "الاستهلاك", "التنظيف", "التشخيص", "الاختبارات"};
+    private final String[] symbols = {"⌂", "◉", "⌁", "▥", "✦", "⚙", "✓"};
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -33,8 +33,8 @@ public class MainActivity extends Activity {
         ui = new Ui(this);
         pages = new Page[] {
                 new StatusPage(this), new NetworkPage(this),
-                new UsagePage(this), new CleanerPage(this), new DiagnosticsPage(this) };
-        if (state != null) current = Math.max(0, Math.min(5, state.getInt("tab", 0)));
+                new UsagePage(this), new CleanerPage(this), new DiagnosticsPage(this), new TestsPage(this) };
+        if (state != null) current = Math.max(0, Math.min(6, state.getInt("tab", 0)));
         buildScreen();
     }
 
@@ -154,7 +154,8 @@ public class MainActivity extends Activity {
                 {"استهلاك Wi-Fi", "متابعة بيانات الشبكة اللاسلكية", "▥", "#7951D5", "3"},
                 {"سرعة الشبكة", "سرعة الرفع والتنزيل الحالية", "◉", "#A64B12", "2"},
                 {"حالة البطارية", "مستوى الشحن ودرجة الحرارة", "▰", "#008C83", "1"},
-                {"تشخيص الهاتف", "مواصفات تفصيلية وتقرير قابل للمشاركة", "⚙", "#00A6A6", "5"}
+                {"تشخيص الهاتف", "مواصفات تفصيلية وتقرير قابل للمشاركة", "⚙", "#00A6A6", "5"},
+                {"اختبارات المكونات", "الشاشة واللمس والمستشعرات والكاميرات", "✓", "#5B63D8", "6"}
         };
         for (int i = 0; i < items.length; i++) {
             if (i % 2 == 0) {
