@@ -260,7 +260,21 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {\n        super.onActivityResult(requestCode, resultCode, data);\n        if (pages != null && pages.length > 4) ((AIPage) pages[4]).onSpeechResult(requestCode, resultCode, data);\n    }\n\n    @Override protected void onDestroy() {\n        if (pages != null && pages.length > 4) ((AIPage) pages[4]).release();\n        super.onDestroy();\n    }\n\n    @Override protected void onSaveInstanceState(Bundle state) {
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (pages != null && pages.length > 4) {
+            ((AIPage) pages[4]).onSpeechResult(requestCode, resultCode, data);
+        }
+    }
+
+    @Override protected void onDestroy() {
+        if (pages != null && pages.length > 4) {
+            ((AIPage) pages[4]).release();
+        }
+        super.onDestroy();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putInt("tab", current);
     }
