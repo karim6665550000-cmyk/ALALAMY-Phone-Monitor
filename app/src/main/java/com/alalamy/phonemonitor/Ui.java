@@ -11,12 +11,12 @@ import android.widget.TextView;
 import java.util.Locale;
 
 class Ui {
-    static final int NAVY = Color.rgb(13, 27, 50);
-    static final int BLUE = Color.rgb(27, 105, 210);
+    static final int NAVY = Color.rgb(9, 20, 39);
+    static final int BLUE = Color.rgb(35, 111, 220);
     static final int RED = Color.rgb(190, 52, 52);
-    static final int INK = Color.rgb(30, 42, 58);
-    static final int MUTED = Color.rgb(105, 119, 138);
-    static final int PAGE = Color.rgb(244, 247, 251);
+    static final int INK = Color.rgb(24, 37, 56);
+    static final int MUTED = Color.rgb(111, 126, 147);
+    static final int PAGE = Color.rgb(243, 246, 251);
 
     private final Context context;
 
@@ -90,12 +90,20 @@ class Ui {
     TextView card(LinearLayout parent, String title, String value, String detail) {
         LinearLayout card = column();
         card.setPadding(dp(18), dp(16), dp(18), dp(16));
-        card.setBackground(rounded(Color.WHITE, 18));
-        card.addView(label(title, 14, MUTED, true));
+        GradientDrawable surface = rounded(Color.WHITE, 18);
+        surface.setStroke(dp(1), Color.rgb(231, 237, 245));
+        card.setBackground(surface);
+        card.setElevation(dp(2));
+        card.setClipToOutline(true);
+        TextView heading = label(title, 13, MUTED, true);
+        card.addView(heading);
         TextView valueView = label(value, 18, INK, true);
-        card.addView(valueView, spaced(4, 0));
-        card.addView(label(detail, 12, MUTED, false), spaced(5, 0));
-        parent.addView(card, spaced(0, 11));
+        valueView.setLineSpacing(dp(2), 1.0f);
+        card.addView(valueView, spaced(5, 0));
+        TextView description = label(detail, 12, MUTED, false);
+        description.setLineSpacing(dp(2), 1.0f);
+        card.addView(description, spaced(5, 0));
+        parent.addView(card, spaced(0, 12));
         return valueView;
     }
 }
