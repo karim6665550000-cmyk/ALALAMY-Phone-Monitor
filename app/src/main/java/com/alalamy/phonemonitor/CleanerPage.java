@@ -2,9 +2,8 @@ package com.alalamy.phonemonitor;
 
 import android.app.ActivityManager;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
-import android.os.Build;
-import android.os.Debug;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -12,10 +11,7 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/**
- * يعرض استخدام RAM ويطلب من Android تقليم ذاكرة التطبيق نفسه.
- * لا يحاول إيقاف تطبيقات أخرى أو قتل عمليات النظام.
- */
+/** يعرض استخدام RAM ويطلب من ART جمع الكائنات غير المستخدمة داخل التطبيق فقط. */
 class CleanerPage extends Page {
     private TextView usedValue;
     private TextView availableValue;
@@ -28,10 +24,10 @@ class CleanerPage extends Page {
     @Override void show() {
         root.removeAllViews();
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        root.addView(ui.title("تنظيف ذاكرة RAM"));
+        root.addView(ui.title("مراقبة ذاكرة RAM"));
 
         ui.card(root, "ذاكرة الوصول العشوائي", "RAM",
-                "تابع الذاكرة المستخدمة والمتاحة على هاتفك.");
+                "مراقبة الذاكرة المستخدمة والمتاحة على مستوى الهاتف.");
 
         LinearLayout summary = ui.column();
         summary.setPadding(ui.dp(18), ui.dp(17), ui.dp(18), ui.dp(17));
@@ -45,8 +41,8 @@ class CleanerPage extends Page {
 
         memoryBar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
         memoryBar.setMax(100);
-        memoryBar.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.BLUE));
-        memoryBar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Ui.LINE));
+        memoryBar.setProgressTintList(ColorStateList.valueOf(Ui.BLUE));
+        memoryBar.setProgressBackgroundTintList(ColorStateList.valueOf(Ui.LINE));
         summary.addView(memoryBar, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, ui.dp(9)));
 
@@ -58,11 +54,11 @@ class CleanerPage extends Page {
         summary.addView(totalValue, ui.spaced(2, 0));
         root.addView(summary, ui.spaced(0, 12));
 
-        root.addView(ui.button("تنظيف RAM للتطبيق وتحديث القياس", this::cleanAppMemory));
+        root.addView(ui.button("تحسين ذاكرة تطبيق العالمي", this::optimizeAppMemory));
         root.addView(ui.button("تحديث قياس RAM", this::refreshMemory));
 
         ui.card(root, "معلومة مهمة", "Android يدير RAM تلقائياً",
-                "لا يسمح أندرويد للتطبيقات العادية بإغلاق تطبيقات أخرى بالقوة. زر التنظيف يطلب من النظام تحرير الذاكرة غير المستخدمة داخل تطبيق العالمي فقط، ثم يعرض القياس الجديد.");
+                "لا تستطيع التطبيقات العادية إغلاق تطبيقات أخرى بالقوة. التحسين يطلب من النظام جمع الذاكرة غير المستخدمة داخل تطبيق العالمي فقط، ولا يضمن زيادة RAM المتاحة على مستوى الهاتف.");
         refreshMemory();
     }
 
@@ -89,13 +85,9 @@ class CleanerPage extends Page {
         memoryBar.setProgress(percent);
     }
 
-    private void cleanAppMemory() {
-        // يطلب من Dalvik/ART جمع الكائنات غير المستخدمة في عملية التطبيق الحالية فقط.
-        System.runFinalization();
+    private void optimizeAppMemory() {
         Runtime.getRuntime().gc();
-        if (Build.VERSION.SDK_INT >= 14) {
-            activity.onTrimMemory(android.content.ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN);
-        }
+        System.runFinalization();
         Toast.makeText(activity,
                 "تم طلب تحسين ذاكرة تطبيق العالمي. أندرويد يدير بقية RAM تلقائياً.",
                 Toast.LENGTH_LONG).show();
