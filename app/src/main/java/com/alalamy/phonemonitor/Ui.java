@@ -12,17 +12,16 @@ import android.widget.TextView;
 import java.util.Locale;
 
 class Ui {
-    static final int NAVY = Color.rgb(0, 0, 0);
-    static final int BLUE = Color.rgb(0, 195, 160);
-    static final int RED = Color.rgb(214, 75, 75);
-    static final int INK = Color.rgb(245, 247, 250);
-    static final int MUTED = Color.rgb(166, 170, 178);
-    static final int PAGE = Color.rgb(0, 0, 0);
-    static final int CARD = Color.rgb(31, 31, 33);
-    static final int LINE = Color.rgb(59, 59, 62);
+    static final int NAVY = Color.rgb(22, 42, 66);
+    static final int BLUE = Color.rgb(20, 132, 225);
+    static final int RED = Color.rgb(235, 76, 91);
+    static final int INK = Color.rgb(55, 60, 68);
+    static final int MUTED = Color.rgb(119, 125, 134);
+    static final int PAGE = Color.rgb(237, 241, 246);
+    static final int CARD = Color.WHITE;
+    static final int LINE = Color.rgb(226, 230, 235);
 
     private final Context context;
-
     Ui(Context context) { this.context = context; }
 
     static String size(long bytes) {
@@ -74,9 +73,7 @@ class Ui {
         return params;
     }
 
-    Button button(String text, Runnable action) {
-        return button(text, BLUE, action);
-    }
+    Button button(String text, Runnable action) { return button(text, BLUE, action); }
 
     Button button(String text, int color, Runnable action) {
         Button button = new Button(context);
@@ -89,34 +86,18 @@ class Ui {
         return button;
     }
 
-    /** بطاقة داكنة بحدود هادئة ولمسة تركواز. */
     TextView card(LinearLayout parent, String title, String value, String detail) {
         LinearLayout card = column();
         card.setPadding(dp(18), dp(17), dp(18), dp(17));
-        GradientDrawable surface = rounded(CARD, 20);
-        surface.setStroke(dp(1), Color.rgb(43, 43, 46));
+        GradientDrawable surface = rounded(CARD, 18);
+        surface.setStroke(dp(1), Color.rgb(232, 235, 239));
         card.setBackground(surface);
-        card.setElevation(dp(1));
-        card.setClipToOutline(true);
+        card.setElevation(dp(3));
 
-        LinearLayout headingRow = new LinearLayout(context);
-        headingRow.setGravity(Gravity.CENTER_VERTICAL);
-        headingRow.setOrientation(LinearLayout.HORIZONTAL);
-        TextView marker = label("●", 8, BLUE, true);
-        marker.setGravity(Gravity.CENTER);
-        marker.setBackground(rounded(Color.rgb(15, 69, 61), 20));
-        marker.setPadding(dp(8), dp(7), dp(8), dp(7));
-        headingRow.addView(marker);
-        TextView heading = label(title, 13, MUTED, true);
-        LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
-        headingParams.setMargins(dp(9), 0, 0, 0);
-        headingRow.addView(heading, headingParams);
-        card.addView(headingRow);
-
-        TextView valueView = label(value, 19, INK, true);
-        valueView.setLineSpacing(dp(2), 1.0f);
-        card.addView(valueView, spaced(10, 0));
+        TextView heading = label(title, 14, MUTED, true);
+        card.addView(heading);
+        TextView valueView = label(value, 20, INK, true);
+        card.addView(valueView, spaced(9, 0));
 
         View divider = new View(context);
         divider.setBackgroundColor(LINE);
