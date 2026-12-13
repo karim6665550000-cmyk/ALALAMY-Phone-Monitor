@@ -1,6 +1,7 @@
 package com.alalamy.phonemonitor;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -133,7 +134,9 @@ public class MainActivity extends Activity {
         cleanCircle.setBackground(gradient(Color.rgb(24, 24, 26), Color.rgb(34, 34, 36), 1000));
         GradientDrawable ring = gradient(Color.WHITE, Color.rgb(250, 250, 252), 1000);
         ring.setStroke(ui.dp(7), Color.rgb(0, 229, 255));
-        ring = gradient(Color.rgb(13, 25, 48), Color.rgb(20, 17, 48), 1000);\n        ring.setStroke(ui.dp(7), Color.rgb(0, 229, 255));\n        cleanCircle.setBackground(ring);
+        ring = gradient(Color.rgb(13, 25, 48), Color.rgb(20, 17, 48), 1000);
+        ring.setStroke(ui.dp(7), Color.rgb(0, 229, 255));
+        cleanCircle.setBackground(ring);
         cleanCircle.setElevation(ui.dp(5));
         cleanCircle.setOnClickListener(v -> open(4));
         LinearLayout.LayoutParams circleParams = new LinearLayout.LayoutParams(ui.dp(210), ui.dp(210));
@@ -243,6 +246,18 @@ public class MainActivity extends Activity {
     @Override protected void onPause() {
         if (pages != null && current > 0) pages[current - 1].hide();
         super.onPause();
+    }
+
+
+    @Override
+    public void onBackPressed() {
+        new AlertDialog.Builder(this)
+                .setTitle("ALALAMY SYSTEM")
+                .setMessage("هل أنت متأكد أنك تريد الخروج من تطبيق العالمي؟")
+                .setPositiveButton("نعم، خروج", (dialog, which) -> finish())
+                .setNegativeButton("لا، متابعة", (dialog, which) -> dialog.dismiss())
+                .setCancelable(true)
+                .show();
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {
