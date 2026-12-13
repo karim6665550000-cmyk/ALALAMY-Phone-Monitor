@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
 
         LinearLayout hero = ui.column();
         hero.setPadding(ui.dp(22), ui.dp(17), ui.dp(22), ui.dp(23));
-        hero.setBackground(gradient(Color.rgb(8, 18, 35), Color.rgb(22, 64, 112), 0));
+        hero.setBackground(gradient(Color.rgb(8, 8, 9), Color.rgb(27, 38, 40), 0));
 
         LinearLayout brandRow = new LinearLayout(this);
         brandRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -68,7 +68,7 @@ public class MainActivity extends Activity {
         LinearLayout brandStack = ui.column();
         TextView brand = makeText("العالمي", 27, WHITE, true);
         TextView subBrand = makeText("ALALAMY  /  PHONE MONITOR", 9,
-                Color.rgb(164, 197, 231), true);
+                Color.rgb(0, 205, 170), true);
         brandStack.addView(brand);
         brandStack.addView(subBrand);
         brandRow.addView(brandStack, new LinearLayout.LayoutParams(0,
@@ -76,7 +76,7 @@ public class MainActivity extends Activity {
 
         TextView logo = makeText("A", 23, WHITE, true);
         logo.setGravity(Gravity.CENTER);
-        logo.setBackground(gradient(Color.rgb(70, 169, 255), Color.rgb(33, 103, 208), 18));
+        logo.setBackground(gradient(Color.rgb(0, 205, 170), Color.rgb(0, 130, 120), 18));
         brandRow.addView(logo, new LinearLayout.LayoutParams(ui.dp(54), ui.dp(54)));
         hero.addView(brandRow);
 
@@ -84,12 +84,12 @@ public class MainActivity extends Activity {
         statusPill.setGravity(Gravity.CENTER_VERTICAL);
         statusPill.setOrientation(LinearLayout.HORIZONTAL);
         statusPill.setPadding(ui.dp(11), ui.dp(6), ui.dp(11), ui.dp(6));
-        statusPill.setBackground(gradient(Color.rgb(34, 75, 112), Color.rgb(29, 63, 99), 30));
+        statusPill.setBackground(gradient(Color.rgb(28, 65, 59), Color.rgb(22, 48, 45), 30));
         TextView dot = makeText("●", 9, Color.rgb(91, 224, 166), true);
         dot.setGravity(Gravity.CENTER);
         statusPill.addView(dot);
         TextView statusLabel = makeText("مركز متابعة الهاتف", 11,
-                Color.rgb(220, 235, 250), true);
+                Color.rgb(224, 235, 232), true);
         LinearLayout.LayoutParams statusTextParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         statusTextParams.setMargins(ui.dp(7), 0, 0, 0);
@@ -103,14 +103,14 @@ public class MainActivity extends Activity {
         headline.setPadding(0, ui.dp(13), 0, 0);
         hero.addView(headline);
         TextView description = makeText("معلومات واضحة وأدوات ذكية لمتابعة أداء هاتفك يومياً",
-                12, Color.rgb(190, 211, 237), false);
+                12, Color.rgb(174, 185, 183), false);
         description.setPadding(0, ui.dp(3), 0, 0);
         hero.addView(description);
         screen.addView(hero);
 
         LinearLayout navWrap = new LinearLayout(this);
         navWrap.setPadding(ui.dp(10), ui.dp(10), ui.dp(10), ui.dp(10));
-        navWrap.setBackgroundColor(WHITE);
+        navWrap.setBackgroundColor(Color.BLACK);
         navWrap.setElevation(ui.dp(4));
         navWrap.setGravity(Gravity.CENTER);
         tabs = new TextView[names.length];
@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
             tab.setGravity(Gravity.CENTER);
             tab.setLineSpacing(ui.dp(2), 1.0f);
             tab.setPadding(ui.dp(2), ui.dp(7), ui.dp(2), ui.dp(7));
-            tab.setBackground(ui.rounded(Color.rgb(244, 247, 251), 15));
+            tab.setBackground(ui.rounded(Ui.CARD, 15));
             tab.setOnClickListener(v -> open(index));
             tabs[i] = tab;
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0,
@@ -138,7 +138,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
         TextView footer = makeText("مصمم بعناية لهاتفك  •  ALALAMY", 10,
-                Color.rgb(142, 155, 174), true);
+                Color.rgb(130, 138, 140), true);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(0, ui.dp(10), 0, ui.dp(12));
         footer.setBackgroundColor(Ui.PAGE);
