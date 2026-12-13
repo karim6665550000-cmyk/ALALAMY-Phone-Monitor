@@ -17,11 +17,11 @@ import android.provider.Settings;
 import android.widget.TextView;
 import java.net.Inet4Address;
 
-/** حالة الشبكة وسرعة النقل الحالية، وتتحدث كل ثانية. */
+/** حالة الشبكة وسرعة النقل الحالية، وتتحدث كل ثانية أثناء عرض الصفحة. */
 class NetworkPage extends Page {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView state, down, up, link, address;
-    private long lastRx, lastTx, lastTime;
+    private long lastRx = -1, lastTx = -1, lastTime;
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -36,12 +36,12 @@ class NetworkPage extends Page {
         hide();
         root.removeAllViews();
         root.addView(ui.title("حالة الشبكة الآن"));
-        state = ui.card(root, "الاتصال", "...", "نوع الشبكة وهل الإنترنت يعمل");
-        down = ui.card(root, "سرعة التنزيل الحالية", "...", "ما يستهلكه الهاتف الآن، وليست أقصى سرعة للباقة");
-        up = ui.card(root, "سرعة الرفع الحالية", "...", "تتحدث كل ثانية");
-        link = ui.card(root, "قوة وسرعة الرابط", "...", "الإشارة وسرعة الاتصال كما يقدرها النظام");
-        address = ui.card(root, "عنوان الهاتف على الشبكة", "...", "عنوان IPv4 المحلي");
-        root.addView(ui.button("إعدادات الواي فاي", () -> {
+        state = ui.card(root, "الاتصال", "جارٍ الفحص...", "نوع الشبكة وحالة الوصول إلى الإنترنت");
+        down = ui.card(root, "سرعة التنزيل الحالية", "--", "معدل نقل البيانات الحالي وليس أقصى سرعة للباقة");
+        up = ui.card(root, "سرعة الرفع الحالية", "--", "معدل نقل البيانات الصادرة");
+        link = ui.card(root, "قوة وسرعة الرابط", "--", "تقدير معلومات الاتصال من نظام Android");
+        address = ui.card(root, "عنوان الهاتف المحلي", "--", "عنوان IPv4 على الشبكة الحالية");
+        root.addView(ui.button("إعدادات Wi-Fi", () -> {
             try {
                 activity.startActivity(new Intent(Settings.ACTION_WIFI_SETTINGS));
             } catch (Exception ignored) { }
@@ -49,7 +49,8 @@ class NetworkPage extends Page {
         lastRx = TrafficStats.getTotalRxBytes();
         lastTx = TrafficStats.getTotalTxBytes();
         lastTime = SystemClock.elapsedRealtime();
-        handler.post(tick);
+        update();
+        handler.postDelayed(tick, 1000);
     }
 
     @Override void hide() {
@@ -57,54 +58,83 @@ class NetworkPage extends Page {
     }
 
     private void update() {
-        long rx = TrafficStats.getTotalRxBytes();
-        long tx = TrafficStats.getTotalTxBytes();
-        long now = SystemClock.elapsedRealtime();
-        long elapsed = now - lastTime;
-        if (elapsed > 200) {
-            down.setText(Ui.size((rx - lastRx) * 1000 / elapsed) + "/s");
-            up.setText(Ui.size((tx - lastTx) * 1000 / elapsed) + "/s");
+        if (activity == null || activity.isFinishing() || state == null) return;
+        try {
+            long rx = TrafficStats.getTotalRxBytes();
+            long tx = TrafficStats.getTotalTxBytes();
+            long now = SystemClock.elapsedRealtime();
+            long elapsed = now - lastTime;
+            if (elapsed > 200 && rx >= 0 && tx >= 0 && lastRx >= 0 && lastTx >= 0) {
+                down.setText(Ui.size(Math.max(0, rx - lastRx) * 1000 / elapsed) + "/s");
+                up.setText(Ui.size(Math.max(0, tx - lastTx) * 1000 / elapsed) + "/s");
+            } else {
+                down.setText("جارٍ القياس...");
+                up.setText("جارٍ القياس...");
+            }
             lastRx = rx;
             lastTx = tx;
             lastTime = now;
-        }
 
-        ConnectivityManager cm = (ConnectivityManager) activity.getSystemService(Context.CONNECTIVITY_SERVICE);
-        Network network = cm.getActiveNetwork();
-        NetworkCapabilities caps = network == null ? null : cm.getNetworkCapabilities(network);
-        if (caps == null) {
-            state.setText("غير متصل");
-            link.setText("غير متاح");
-            address.setText("غير متاح");
-            return;
-        }
-        boolean wifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
-        String type = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ? "VPN"
-                : wifi ? "Wi-Fi"
-                : caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ? "بيانات الهاتف" : "شبكة أخرى";
-        boolean works = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
-        state.setText(type + (works ? " • الإنترنت يعمل" : " • لا يوجد إنترنت فعلي"));
-
-        String details = "الحد المقدر للتنزيل: " + caps.getLinkDownstreamBandwidthKbps() / 1000 + " Mbps";
-        if (wifi) {
-            WifiManager manager = (WifiManager) activity.getApplicationContext()
-                    .getSystemService(Context.WIFI_SERVICE);
-            WifiInfo info = manager == null ? null : manager.getConnectionInfo();
-            if (info != null) {
-                int bars = WifiManager.calculateSignalLevel(info.getRssi(), 5);
-                details = "الإشارة " + bars + " من 4 (" + info.getRssi() + " dBm)\nسرعة الرابط "
-                        + info.getLinkSpeed() + " Mbps";
+            ConnectivityManager cm = (ConnectivityManager)
+                    activity.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) {
+                showUnavailable();
+                return;
             }
-        }
-        link.setText(details);
-
-        String ip = "غير متاح";
-        LinkProperties properties = cm.getLinkProperties(network);
-        if (properties != null) {
-            for (LinkAddress item : properties.getLinkAddresses()) {
-                if (item.getAddress() instanceof Inet4Address) ip = item.getAddress().getHostAddress();
+            Network network = cm.getActiveNetwork();
+            NetworkCapabilities caps = network == null ? null : cm.getNetworkCapabilities(network);
+            if (caps == null) {
+                state.setText("غير متصل");
+                link.setText("لا توجد شبكة نشطة");
+                address.setText("غير متاح");
+                return;
             }
+
+            boolean wifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
+            String type = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ? "VPN"
+                    : wifi ? "Wi-Fi"
+                    : caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ? "بيانات الهاتف"
+                    : caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ? "Ethernet" : "شبكة أخرى";
+            boolean validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+            state.setText(type + (validated ? " • الإنترنت متاح" : " • لم يتم تأكيد الإنترنت"));
+
+            String details = "سرعة التنزيل المقدرة: "
+                    + Math.max(0, caps.getLinkDownstreamBandwidthKbps()) / 1000 + " Mbps";
+            if (wifi) {
+                WifiManager manager = (WifiManager) activity.getApplicationContext()
+                        .getSystemService(Context.WIFI_SERVICE);
+                WifiInfo info = manager == null ? null : manager.getConnectionInfo();
+                if (info != null && info.getRssi() > -127) {
+                    int bars = WifiManager.calculateSignalLevel(info.getRssi(), 5);
+                    details = "قوة الإشارة: " + bars + " من 4 (" + info.getRssi()
+                            + " dBm)\nسرعة الرابط: " + Math.max(0, info.getLinkSpeed()) + " Mbps";
+                } else {
+                    details = "تفاصيل إشارة Wi-Fi غير متاحة على هذا الهاتف";
+                }
+            }
+            link.setText(details);
+
+            String ip = "غير متاح";
+            LinkProperties properties = cm.getLinkProperties(network);
+            if (properties != null) {
+                for (LinkAddress item : properties.getLinkAddresses()) {
+                    if (item.getAddress() instanceof Inet4Address) {
+                        ip = item.getAddress().getHostAddress();
+                        break;
+                    }
+                }
+            }
+            address.setText(ip);
+        } catch (SecurityException e) {
+            showUnavailable();
+        } catch (RuntimeException e) {
+            showUnavailable();
         }
-        address.setText(ip);
+    }
+
+    private void showUnavailable() {
+        if (state != null) state.setText("تعذر قراءة حالة الشبكة");
+        if (link != null) link.setText("راجع أذونات الاتصال وإعدادات الهاتف");
+        if (address != null) address.setText("غير متاح");
     }
 }
