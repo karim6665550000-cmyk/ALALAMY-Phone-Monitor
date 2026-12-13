@@ -2,7 +2,6 @@ package com.alalamy.phonemonitor;
 
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.pm.PackageInfo;
 import android.hardware.Sensor;
 import android.hardware.SensorManager;
 import android.os.BatteryManager;
@@ -110,18 +109,18 @@ class DiagnosticsPage extends Page {
 
     private String report() {
         StringBuilder text = new StringBuilder();
-        text.append("تقرير هاتف - العالمي\\n");
-        text.append("تاريخ التقرير: ").append(DateFormat.getDateTimeInstance().format(new Date())).append("\\n");
-        text.append("الجهاز: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\\n");
-        text.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\\n");
-        text.append("تصحيح الأمان: ").append(securityPatch()).append("\\n");
-        text.append("المعالج: ").append(join(Build.SUPPORTED_ABIS)).append("\\n");
-        text.append("عدد الأنوية المتاحة: ").append(Runtime.getRuntime().availableProcessors()).append("\\n");
-        text.append("الشاشة: ").append(displayInfo()).append("\\n");
-        text.append("التخزين: ").append(storageInfo()).append("\\n");
-        text.append("المستشعرات: ").append(sensorInfo()).append("\\n");
-        text.append("مدة التشغيل: ").append(formatDuration(SystemClock.elapsedRealtime())).append("\\n");
-        text.append("\\nالبيانات محلية، وبعض القراءات تعتمد على ما يتيحه الجهاز.");
+        text.append("تقرير هاتف - العالمي\n");
+        text.append("تاريخ التقرير: ").append(DateFormat.getDateTimeInstance().format(new Date())).append("\n");
+        text.append("الجهاز: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n");
+        text.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
+        text.append("تصحيح الأمان: ").append(securityPatch()).append("\n");
+        text.append("المعالج: ").append(join(Build.SUPPORTED_ABIS)).append("\n");
+        text.append("عدد الأنوية المتاحة: ").append(Runtime.getRuntime().availableProcessors()).append("\n");
+        text.append("الشاشة: ").append(displayInfo()).append("\n");
+        text.append("التخزين: ").append(storageInfo()).append("\n");
+        text.append("المستشعرات: ").append(sensorInfo()).append("\n");
+        text.append("مدة التشغيل: ").append(formatDuration(SystemClock.elapsedRealtime())).append("\n");
+        text.append("\nالبيانات محلية، وبعض القراءات تعتمد على ما يتيحه الجهاز.");
         return text.toString();
     }
 
