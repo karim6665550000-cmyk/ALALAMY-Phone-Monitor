@@ -15,7 +15,7 @@ import android.widget.TextView;
 public class MainActivity extends Activity {
     static final int REQUEST_STORAGE = 1;
     private static final int WHITE = Color.WHITE;
-    private Ui ui;
+    Ui ui;
     private Page[] pages;
     private TextView[] tabs;
     private ScrollView scroll;
