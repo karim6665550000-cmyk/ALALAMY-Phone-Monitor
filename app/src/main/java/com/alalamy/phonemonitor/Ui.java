@@ -12,14 +12,14 @@ import android.widget.TextView;
 import java.util.Locale;
 
 class Ui {
-    static final int NAVY = Color.rgb(22, 42, 66);
-    static final int BLUE = Color.rgb(20, 132, 225);
+    static final int NAVY = Color.rgb(0, 0, 0);
+    static final int BLUE = Color.rgb(0, 196, 165);
     static final int RED = Color.rgb(235, 76, 91);
-    static final int INK = Color.rgb(55, 60, 68);
-    static final int MUTED = Color.rgb(119, 125, 134);
-    static final int PAGE = Color.rgb(237, 241, 246);
-    static final int CARD = Color.WHITE;
-    static final int LINE = Color.rgb(226, 230, 235);
+    static final int INK = Color.rgb(245, 247, 250);
+    static final int MUTED = Color.rgb(170, 175, 182);
+    static final int PAGE = Color.rgb(0, 0, 0);
+    static final int CARD = Color.rgb(30, 30, 32);
+    static final int LINE = Color.rgb(62, 62, 65);
 
     private final Context context;
     Ui(Context context) { this.context = context; }
@@ -90,7 +90,7 @@ class Ui {
         LinearLayout card = column();
         card.setPadding(dp(18), dp(17), dp(18), dp(17));
         GradientDrawable surface = rounded(CARD, 18);
-        surface.setStroke(dp(1), Color.rgb(232, 235, 239));
+        surface.setStroke(dp(1), Color.rgb(48, 48, 51));
         card.setBackground(surface);
         card.setElevation(dp(3));
 
