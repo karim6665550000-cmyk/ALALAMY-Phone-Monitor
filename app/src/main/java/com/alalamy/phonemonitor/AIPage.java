@@ -6,6 +6,18 @@ import android.graphics.Typeface;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
 import android.view.Gravity;
+import android.os.Handler;
+import android.os.Looper;
+import org.json.JSONObject;
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -16,6 +28,10 @@ import java.util.Locale;
 
 class AIPage extends Page {
     private static final int REQUEST_SPEECH = 731;
+    // Replace this with the HTTPS URL of the deployed backend before the final connected build.
+    private static final String API_URL = "https://YOUR-SERVICE/api/chat";
+    private static final ExecutorService NETWORK = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private TextToSpeech tts;
     private boolean soundEnabled = true;
     private LinearLayout messages;
@@ -71,7 +87,7 @@ class AIPage extends Page {
         orbParams.bottomMargin = ui.dp(12);
         root.addView(orb, orbParams);
 
-        TextView status = text("وضع التجهيز — الاتصال الذكي لم يُربط بعد", 12, Ui.MUTED, false);
+        TextView status = text("الاتصال الذكي جاهز بعد إعداد عنوان الخادم", 12, Ui.MUTED, false);
         status.setGravity(Gravity.CENTER);
         status.setPadding(ui.dp(8), ui.dp(5), ui.dp(8), ui.dp(12));
         root.addView(status);
@@ -120,9 +136,63 @@ class AIPage extends Page {
         if (value.isEmpty()) return;
         append("أنت: " + value, Ui.BLUE);
         input.setText("");
-        String reply = "وصلني سؤالك. أنا حالياً في النسخة التجريبية، ولسه ربط الذكاء الاصطناعي بالإنترنت قيد التنفيذ. لما الربط الآمن يكتمل هقدر أساعدك في فهم حالة الهاتف وتشخيص المشاكل.";
-        append("العالمي AI: " + reply, Ui.INK);
-        speak(reply);
+
+        if (API_URL.contains("YOUR-SERVICE")) {
+            String notice = "واجهة الاتصال اتجهزت، لكن لازم ننشر الخادم ونضيف عنوانه الحقيقي قبل ما المساعد يقدر يرد عبر الإنترنت.";
+            append("العالمي AI: " + notice, Ui.MUTED);
+            return;
+        }
+
+        append("العالمي AI: جاري الاتصال بالإنترنت...", Ui.MUTED);
+        NETWORK.execute(() -> {
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL(API_URL).openConnection();
+                connection.setRequestMethod("POST");
+                connection.setConnectTimeout(15000);
+                connection.setReadTimeout(45000);
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+
+                JSONObject payload = new JSONObject();
+                payload.put("message", value);
+                byte[] body = payload.toString().getBytes(StandardCharsets.UTF_8);
+                try (OutputStream output = connection.getOutputStream()) {
+                    output.write(body);
+                }
+
+                int status = connection.getResponseCode();
+                InputStream stream = status >= 200 && status < 300
+                        ? connection.getInputStream() : connection.getErrorStream();
+                StringBuilder responseText = new StringBuilder();
+                if (stream != null) {
+                    try (BufferedReader reader = new BufferedReader(
+                            new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = reader.readLine()) != null) responseText.append(line);
+                    }
+                }
+                JSONObject result = new JSONObject(responseText.toString());
+                if (status < 200 || status >= 300) {
+                    throw new IllegalStateException(result.optString("error", "تعذر الاتصال بالخادم."));
+                }
+                String reply = result.optString("reply", "").trim();
+                if (reply.isEmpty()) throw new IllegalStateException("وصل رد فارغ من الخادم.");
+                mainHandler.post(() -> {
+                    append("العالمي AI: " + reply, Ui.INK);
+                    speak(reply);
+                });
+            } catch (Exception error) {
+                String message = error.getMessage();
+                if (message == null || message.trim().isEmpty()) {
+                    message = "تعذر الاتصال. تأكد من الإنترنت وإعداد الخادم.";
+                }
+                final String errorMessage = message;
+                mainHandler.post(() -> append("العالمي AI: " + errorMessage, Ui.RED));
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+        });
     }
 
     private void append(String value, int color) {
