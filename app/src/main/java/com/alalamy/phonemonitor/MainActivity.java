@@ -165,7 +165,7 @@ public class MainActivity extends Activity {
                 "✦", "منظف الهاتف", "تنظيف آمن وتحليل المساحة", accent,
                 () -> new CleanerPage(this).show(),
                 "◉", "مراقبة الذاكرة", "عرض استهلاك RAM", blue,
-                () -> openSettings(Settings.ACTION_MEMORY_CARD_SETTINGS, Settings.ACTION_SETTINGS));
+                () -> new CleanerPage(this).show());
     }
 
     private void addToolRow(LinearLayout page,
