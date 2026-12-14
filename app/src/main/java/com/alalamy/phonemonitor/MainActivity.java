@@ -208,8 +208,11 @@ public class MainActivity extends Activity {
         tile.setElevation(ui.dp(3));
         tile.setGravity(Gravity.RIGHT);
 
-        TextView icon = makeText(symbol, 23, WHITE, true);
+        TextView icon = makeText("", 23, WHITE, true);
         icon.setGravity(Gravity.CENTER);
+        FeatureIconDrawable featureIcon = new FeatureIconDrawable(symbol, WHITE);
+        featureIcon.setBounds(0, 0, ui.dp(28), ui.dp(28));
+        icon.setCompoundDrawables(null, featureIcon, null, null);
         icon.setBackground(gradient(color, Color.rgb(0, 229, 255), 100));
         tile.addView(icon, new LinearLayout.LayoutParams(ui.dp(44), ui.dp(44)));
 
@@ -280,8 +283,10 @@ public class MainActivity extends Activity {
         long available = info.availMem;
         long used = Math.max(0L, total - available);
         int percent = total > 0 ? (int) Math.round(used * 100.0 / total) : 0;
-        ramSummary.setText("RAM\n" + percent + "% مستخدم\\n"
-                + Ui.size(used) + " مستخدم\\n" + Ui.size(available) + " متاح");
+        ramSummary.setText("RAM\n" + percent + "% مستخدم
+"
+                + Ui.size(used) + " مستخدم
+" + Ui.size(available) + " متاح");
         ramSummary.setContentDescription("استخدام الذاكرة " + percent + " بالمئة. "
                 + Ui.size(used) + " مستخدم و" + Ui.size(available) + " متاح");
     }
