@@ -65,6 +65,8 @@ public class FileTransferPage {
     private volatile BluetoothSocket activeBluetoothSocket;
     private volatile boolean closed;
     private Thread serverThread;
+    private BluetoothServerSocket listeningBluetoothServer;
+    private java.net.ServerSocket listeningTcpServer;
     private File receivedTemp;
     private String receivedName;
 
@@ -186,7 +188,7 @@ public class FileTransferPage {
     private void startTcpServer() {
         if (serverThread != null && serverThread.isAlive()) return;
         serverThread = new Thread(() -> {
-            try (java.net.ServerSocket server = new java.net.ServerSocket(PORT)) {
+            try (java.net.ServerSocket server = new java.net.ServerSocket(PORT)) {\n                listeningTcpServer = server;
                 setStatus("بانتظار ملف عبر Wi-Fi Direct…");
                 while (!closed) {
                     Socket socket = server.accept();
@@ -279,7 +281,7 @@ public class FileTransferPage {
         discoverable.putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300);
         activity.startActivity(discoverable);
         new Thread(() -> {
-            try (BluetoothServerSocket server = bluetooth.listenUsingRfcommWithServiceRecord("ALALAMY Phone Transfer", BT_UUID)) {
+            try (BluetoothServerSocket server = bluetooth.listenUsingRfcommWithServiceRecord("ALALAMY Phone Transfer", BT_UUID)) {\n                listeningBluetoothServer = server;
                 setStatus("Bluetooth جاهز • افتح البحث من الهاتف الآخر واختر هذا الجهاز");
                 BluetoothSocket socket = server.accept();
                 activeBluetoothSocket = socket;
@@ -350,38 +352,45 @@ public class FileTransferPage {
         ArrayList<Uri> files = new ArrayList<>();
         if (data.getClipData() != null) for (int i=0;i<data.getClipData().getItemCount();i++) files.add(data.getClipData().getItemAt(i).getUri());
         else if (data.getData() != null) files.add(data.getData());
-        for (Uri uri : files) sendFile(uri);
+        if (!files.isEmpty()) sendFiles(files);
     }
 
-    private void sendFile(Uri uri) {
+    private void sendFiles(ArrayList<Uri> files) {
         new Thread(() -> {
             try {
-                String name = "shared_file";
-                long size = -1;
-                android.database.Cursor cursor = activity.getContentResolver().query(uri, null, null, null, null);
-                if (cursor != null) {
-                    try {
-                        if (cursor.moveToFirst()) {
-                            int ni = cursor.getColumnIndex("_display_name");
-                            int si = cursor.getColumnIndex("_size");
-                            if (ni >= 0) name = cursor.getString(ni);
-                            if (si >= 0) size = cursor.getLong(si);
+                for (Uri uri : files) {
+                    String name = "shared_file";
+                    long size = -1;
+                    android.database.Cursor cursor = activity.getContentResolver().query(uri, null, null, null, null);
+                    if (cursor != null) {
+                        try {
+                            if (cursor.moveToFirst()) {
+                                int ni = cursor.getColumnIndex("_display_name");
+                                int si = cursor.getColumnIndex("_size");
+                                if (ni >= 0) name = cursor.getString(ni);
+                                if (si >= 0) size = cursor.getLong(si);
+                            }
+                        } finally { cursor.close(); }
+                    }
+                    if (size < 0) throw new java.io.IOException("تعذر تحديد حجم الملف: " + name);
+                    OutputStream raw = activeBluetoothSocket != null && activeBluetoothSocket.isConnected()
+                            ? activeBluetoothSocket.getOutputStream() : activeSocket.getOutputStream();
+                    DataOutputStream out = new DataOutputStream(raw);
+                    out.writeUTF(name); out.writeLong(size); out.flush();
+                    try (InputStream in = activity.getContentResolver().openInputStream(uri)) {
+                        if (in == null) throw new java.io.IOException("تعذر قراءة الملف");
+                        byte[] buffer = new byte[32768]; int count; long sent = 0;
+                        while ((count = in.read(buffer)) != -1) {
+                            out.write(buffer, 0, count); sent += count;
+                            final long current = sent; final long total = size;
+                            main.post(() -> progressText.setText("إرسال " + name + " • " + human(current) + " / " + human(total)));
                         }
-                    } finally { cursor.close(); }
+                        out.flush();
+                    }
+                    setStatus("اكتمل إرسال: " + name);
                 }
-                OutputStream raw = activeBluetoothSocket != null && activeBluetoothSocket.isConnected()
-                        ? activeBluetoothSocket.getOutputStream() : activeSocket.getOutputStream();
-                DataOutputStream out = new DataOutputStream(raw);
-                out.writeUTF(name); out.writeLong(size); out.flush();
-                try (InputStream in = activity.getContentResolver().openInputStream(uri)) {
-                    if (in == null) throw new java.io.IOException("تعذر قراءة الملف");
-                    byte[] buffer = new byte[32768]; int count; long sent = 0;
-                    while ((count = in.read(buffer)) != -1) { out.write(buffer,0,count); sent += count; final long current=sent; main.post(() -> progressText.setText("تم إرسال " + human(current))); }
-                    out.flush();
-                }
-                setStatus("اكتمل إرسال: " + name);
             } catch (Exception e) { setStatus("فشل الإرسال: " + e.getMessage()); }
-        }, "alalamy-send-file").start();
+        }, "alalamy-send-files").start();
     }
 
     private void receiveFrom(InputStream stream) {
@@ -446,7 +455,7 @@ public class FileTransferPage {
     }
 
     private void cleanup() {
-        closed=true; disconnect();
+        closed=true;\n        try { if (listeningBluetoothServer != null) listeningBluetoothServer.close(); } catch (Exception ignored) {}\n        try { if (listeningTcpServer != null) listeningTcpServer.close(); } catch (Exception ignored) {}\n        disconnect();
         try { if (bluetooth != null && bluetooth.isDiscovering() && hasBtPermission()) bluetooth.cancelDiscovery(); } catch (Exception ignored) {}
         try { if (wifiReceiverRegistered) activity.unregisterReceiver(wifiReceiver); } catch (Exception ignored) {}
         try { if (btReceiverRegistered) activity.unregisterReceiver(btReceiver); } catch (Exception ignored) {}
