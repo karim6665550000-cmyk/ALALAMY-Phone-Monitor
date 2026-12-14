@@ -52,7 +52,13 @@ final class CleanerPage {
         updateSummary();
 
         addButton(content, "فحص الملفات المؤقتة", this::updateSummary);
-        addButton(content, "تنظيف الملفات المؤقتة الخاصة بالتطبيق", this::clearOwnCache);
+        addButton(content, "تنظيف الملفات المؤقتة الخاصة بالتطبيق", () ->
+                new AlertDialog.Builder(activity)
+                        .setTitle("تأكيد التنظيف")
+                        .setMessage("سيتم حذف الملفات المؤقتة الخاصة بتطبيق العالمي فقط. لن يتم حذف الصور أو الفيديوهات أو المستندات أو بيانات التطبيقات الأخرى.")
+                        .setPositiveButton("تنظيف الآن", (dialog, which) -> clearOwnCache())
+                        .setNegativeButton("إلغاء", null)
+                        .show());
         addButton(content, "تحليل مساحة الهاتف", () -> openSetting(Settings.ACTION_INTERNAL_STORAGE_SETTINGS));
         addButton(content, "إدارة التطبيقات", () -> openSetting(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS));
         addButton(content, "إعدادات البطارية", () -> openSetting(Settings.ACTION_BATTERY_SAVER_SETTINGS));
