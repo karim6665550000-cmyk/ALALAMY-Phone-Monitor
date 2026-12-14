@@ -42,12 +42,12 @@ final class GuardPage {
         LinearLayout root=base();
         TextView brand=text("ALALAMY GUARD",12,cyan,true); brand.setGravity(Gravity.CENTER);
         root.addView(brand,match());
-        TextView shield=text("⬡",104,cyan,true); shield.setGravity(Gravity.CENTER);
+        PremiumIconView shield=new PremiumIconView(a,"guard",cyan);
         GradientDrawable halo=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{Color.rgb(0,75,105),Color.rgb(22,26,74)});
         halo.setShape(GradientDrawable.OVAL); halo.setStroke(dp(2),cyan);
         LinearLayout emblem=new LinearLayout(a); emblem.setGravity(Gravity.CENTER); emblem.setBackground(halo);
-        emblem.addView(shield,new LinearLayout.LayoutParams(dp(190),dp(190)));
+        emblem.addView(shield,new LinearLayout.LayoutParams(dp(116),dp(116)));
         LinearLayout.LayoutParams ep=match(); ep.topMargin=dp(24); ep.gravity=Gravity.CENTER;
         root.addView(emblem,ep);
         TextView title=text("حماية ذكية لحياتك الرقمية",25,white,true); title.setGravity(Gravity.CENTER);
@@ -65,8 +65,10 @@ final class GuardPage {
         TextView brand=text("فخرى العالمى  •  ALALAMY GUARD",13,cyan,true);root.addView(brand,match());
         LinearLayout score=card();
         TextView scoreTitle=text("مؤشر إعدادات الأمان",14,muted,true);score.addView(scoreTitle,match());
-        TextView number=text(s.score+" / 100",38,white,true);number.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams np=match();np.topMargin=dp(8);score.addView(number,np);
+        TextView number=text(s.score+"\\n/100",30,white,true);number.setGravity(Gravity.CENTER);
+        GradientDrawable ring=new GradientDrawable();ring.setShape(GradientDrawable.OVAL);
+        ring.setColor(Color.rgb(10,29,48));ring.setStroke(dp(6),cyan);number.setBackground(ring);
+        LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(dp(132),dp(132));np.gravity=Gravity.CENTER;np.topMargin=dp(12);score.addView(number,np);
         TextView status=text(s.score>=85?"إعداداتك في حالة جيدة":s.score>=65?"هناك إعدادات تستحق المراجعة":"توجد إعدادات تحتاج إلى اهتمام",13,cyan,true);status.setGravity(Gravity.CENTER);score.addView(status,match());
         score.addView(text("النتيجة مبنية على الفحوصات المتاحة لهذا الجهاز فقط، وليست كشفاً عن الفيروسات.",11,muted,false),match());
         LinearLayout.LayoutParams cp=match();cp.topMargin=dp(14);root.addView(score,cp);
@@ -84,8 +86,9 @@ final class GuardPage {
     private void showReport(){
         Snapshot s=scan();LinearLayout root=base();
         TextView heading=text("نتيجة الفحص",22,white,true);heading.setGravity(Gravity.CENTER);root.addView(heading,match());
-        TextView score=text(s.score+" / 100",36,cyan,true);score.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams sc=match();sc.topMargin=dp(8);root.addView(score,sc);
+        TextView score=text(s.score+"\\n/100",30,cyan,true);score.setGravity(Gravity.CENTER);
+        GradientDrawable ring=new GradientDrawable();ring.setShape(GradientDrawable.OVAL);ring.setColor(panel);ring.setStroke(dp(6),cyan);score.setBackground(ring);
+        LinearLayout.LayoutParams sc=new LinearLayout.LayoutParams(dp(132),dp(132));sc.gravity=Gravity.CENTER;sc.topMargin=dp(10);root.addView(score,sc);
         for(String item:s.items)addResult(root,item);
         TextView footer=text("هذا فحص لإعدادات الجهاز الظاهرة للتطبيق، وليس شهادة خلو من البرمجيات الضارة.",11,muted,false);
         LinearLayout.LayoutParams fp=match();fp.topMargin=dp(12);root.addView(footer,fp);
