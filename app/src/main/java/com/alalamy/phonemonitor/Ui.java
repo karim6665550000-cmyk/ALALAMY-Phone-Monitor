@@ -4,6 +4,8 @@ import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
+import android.content.res.ColorStateList;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -80,7 +82,10 @@ class Ui {
         button.setText(text);
         button.setTextColor(Color.WHITE);
         button.setAllCaps(false);
-        button.setBackground(rounded(color, 24));
+        button.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.argb(48, 255, 255, 255)), rounded(color, 18), null));
+        button.setMinHeight(dp(50));
+        button.setPadding(dp(16), dp(10), dp(16), dp(10));
+        button.setFocusable(true);
         button.setOnClickListener(v -> action.run());
         button.setLayoutParams(spaced(8, 4));
         return button;
@@ -92,7 +97,7 @@ class Ui {
         GradientDrawable surface = rounded(CARD, 18);
         surface.setStroke(dp(1), Color.rgb(31, 78, 119));
         card.setBackground(surface);
-        card.setElevation(dp(3));
+        card.setElevation(dp(2));
 
         TextView heading = label(title, 14, MUTED, true);
         card.addView(heading);
@@ -109,6 +114,7 @@ class Ui {
 
         TextView description = label(detail, 12, MUTED, false);
         description.setLineSpacing(dp(3), 1.0f);
+        description.setIncludeFontPadding(true);
         card.addView(description);
         parent.addView(card, spaced(0, 13));
         return valueView;
