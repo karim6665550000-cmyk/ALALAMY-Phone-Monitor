@@ -462,10 +462,14 @@ public class FileTransferPage {
                     final double speed = current * 1000.0 / Math.max(1, System.currentTimeMillis() - started);
                     main.post(() -> progressText.setText("إرسال " + name + " • " + human(current) + " • " + human((long)speed) + "/ث"));
                 }
+                if (sent != size) throw new java.io.IOException("تغير حجم الملف أثناء الإرسال؛ أُوقف النقل لحماية سلامة البيانات");
                 out.write(digest.digest()); out.flush();
             }
             setStatus("تم إرسال: " + name);
-        } catch (Exception e) { setStatus("تعذر إرسال جهات الاتصال: " + e.getMessage()); }
+        } catch (Exception e) {
+            disconnect();
+            setStatus("تعذر إرسال جهات الاتصال: " + e.getMessage());
+        }
     }
 
     private void sendFiles(ArrayList<Uri> files) {
@@ -508,12 +512,16 @@ public class FileTransferPage {
                                 main.post(() -> progressText.setText("إرسال " + fileName + " • " + human(current) + " / " + human(total) + " • " + human((long)speed) + "/ث"));
                             }
                         }
+                        if (sent != size) throw new java.io.IOException("حجم الملف الفعلي لا يطابق الحجم المعلن؛ أُوقف النقل");
                         out.write(digest.digest());
                         out.flush();
                     }
                     setStatus("اكتمل إرسال: " + name);
                 }
-            } catch (Exception e) { setStatus("فشل الإرسال: " + e.getMessage()); }
+            } catch (Exception e) {
+                disconnect();
+                setStatus("فشل الإرسال وتم قطع الاتصال لحماية بقية الملفات: " + e.getMessage());
+            }
         }, "alalamy-send-files").start();
     }
 
