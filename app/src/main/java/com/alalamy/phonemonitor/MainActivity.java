@@ -44,6 +44,7 @@ public class MainActivity extends Activity {
     private FileTransferPage fileTransferPage;
     private AirPodsPage airPodsPage;
     private FileManagerPage fileManagerPage;
+    private TextView batterySnapshotValue;
     private static final int SAVE_INCOMING_FILE = 7102;
     private final int bg = Color.rgb(7, 11, 19);
     private final int panel = Color.rgb(17, 25, 39);
@@ -62,6 +63,11 @@ public class MainActivity extends Activity {
         }
         buildScreen();
         handleIncomingShare(getIntent());
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (batterySnapshotValue != null) batterySnapshotValue.setText(batteryPercent());
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -250,10 +256,18 @@ public class MainActivity extends Activity {
         toolContainer.setOrientation(LinearLayout.VERTICAL);
         page.addView(toolContainer, matchWrap());
         addToolGrid(toolContainer);
+        TextView emptyResults = label("مفيش أدوات مطابقة للبحث. جرّب كلمة تانية.", 12, muted, false);
+        emptyResults.setGravity(Gravity.CENTER);
+        emptyResults.setPadding(dp(16), dp(18), dp(16), dp(18));
+        emptyResults.setBackground(rounded(panel, 15));
+        emptyResults.setVisibility(View.GONE);
+        LinearLayout.LayoutParams emptyP = matchWrap();
+        emptyP.bottomMargin = dp(10);
+        page.addView(emptyResults, emptyP);
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
-                filterToolRows(toolContainer, s == null ? "" : s.toString().trim().toLowerCase(Locale.ROOT));
+                filterToolRows(toolContainer, s == null ? "" : s.toString().trim().toLowerCase(Locale.ROOT), emptyResults);
             }
             @Override public void afterTextChanged(Editable e) {}
         });
@@ -266,7 +280,8 @@ public class MainActivity extends Activity {
         setContentView(scroll);
     }
 
-    private void filterToolRows(LinearLayout container, String query) {
+    private void filterToolRows(LinearLayout container, String query, TextView emptyResults) {
+        boolean anyVisible = false;
         for (int i = 0; i < container.getChildCount(); i++) {
             View rowView = container.getChildAt(i);
             if (!(rowView instanceof LinearLayout)) continue;
@@ -311,7 +326,9 @@ public class MainActivity extends Activity {
                 }
             }
             row.setVisibility(rowHasMatch ? View.VISIBLE : View.GONE);
+            if (rowHasMatch) anyVisible = true;
         }
+        emptyResults.setVisibility(anyVisible ? View.GONE : View.VISIBLE);
     }
 
     private View snapshotCard(String eyebrow, String value, String caption, int tint) {
@@ -324,6 +341,7 @@ public class MainActivity extends Activity {
         TextView top = label(eyebrow, 9, tint, true);
         card.addView(top, matchWrap());
         TextView main = label(value, 17, white, true);
+        if ("BATTERY".equals(eyebrow)) batterySnapshotValue = main;
         LinearLayout.LayoutParams mainP = matchWrap();
         mainP.topMargin = dp(3);
         card.addView(main, mainP);
