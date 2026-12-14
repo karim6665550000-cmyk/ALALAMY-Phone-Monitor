@@ -75,6 +75,11 @@ public class MainActivity extends Activity {
         edition.setGravity(Gravity.RIGHT);
         header.addView(brand);
         header.addView(tagline);
+        TextView signature = label("فخرى العالمى", 18, Color.rgb(232, 190, 92), true);
+        signature.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams sp = matchWrap();
+        sp.topMargin = dp(10);
+        header.addView(signature, sp);
         LinearLayout.LayoutParams ep = matchWrap();
         ep.topMargin = dp(12);
         header.addView(edition, ep);
