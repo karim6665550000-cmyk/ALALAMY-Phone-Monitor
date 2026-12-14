@@ -14,6 +14,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.provider.OpenableColumns;
 import android.net.wifi.p2p.WifiP2pConfig;
 import android.net.wifi.p2p.WifiP2pDevice;
 import android.net.wifi.p2p.WifiP2pDeviceList;
@@ -368,8 +369,8 @@ public class FileTransferPage {
                     if (cursor != null) {
                         try {
                             if (cursor.moveToFirst()) {
-                                int ni = cursor.getColumnIndex("_display_name");
-                                int si = cursor.getColumnIndex("_size");
+                                int ni = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                                int si = cursor.getColumnIndex(OpenableColumns.SIZE);
                                 if (ni >= 0) name = cursor.getString(ni);
                                 if (si >= 0) size = cursor.getLong(si);
                             }
