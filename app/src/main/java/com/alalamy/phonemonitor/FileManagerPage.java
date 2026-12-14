@@ -52,8 +52,10 @@ public final class FileManagerPage {
         if(folder==null){status.setText("اختار مجلدًا أولًا");return;}
         listing.removeAllViews();status.setText("جارٍ قراءة محتويات المجلد...");
         try{
-            String tree=DocumentsContract.getTreeDocumentId(folder);
-            Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(folder,tree);
+            String currentDocumentId = pathStack.isEmpty()
+                    ? DocumentsContract.getTreeDocumentId(folder)
+                    : pathStack.get(pathStack.size() - 1);
+            Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(folder,currentDocumentId);
             String[] projection={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_SIZE};
             int count=0;
             try(Cursor c=a.getContentResolver().query(children,projection,null,null,DocumentsContract.Document.COLUMN_DISPLAY_NAME+" ASC")){
