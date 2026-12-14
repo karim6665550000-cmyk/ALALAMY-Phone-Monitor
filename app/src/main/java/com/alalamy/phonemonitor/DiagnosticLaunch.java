@@ -1,6 +1,7 @@
 package com.alalamy.phonemonitor;
 
 import android.app.Activity;
+import android.content.Context;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -99,7 +100,20 @@ public final class DiagnosticLaunch {
         panelParams.setMargins(dp(activity, 18), dp(activity, 20), dp(activity, 18), dp(activity, 20));
         frame.addView(panel, panelParams);
 
+        Handler handler = new Handler(Looper.getMainLooper());
         AlertDialog dialog = new AlertDialog.Builder(activity).setView(frame).setCancelable(false).create();
+        Runnable finishLaunch = () -> {
+            if (!activity.isFinishing() && !activity.isDestroyed()) {
+                dialogDismiss(dialog);
+                launch.run();
+            } else {
+                dialogDismiss(dialog);
+            }
+        };
+        dialog.setOnDismissListener(d -> {
+            handler.removeCallbacks(finishLaunch);
+            rain.stop();
+        });
         dialog.setOnShowListener(d -> {
             Window w = dialog.getWindow();
             if (w != null) {
@@ -113,14 +127,7 @@ public final class DiagnosticLaunch {
         Window w = dialog.getWindow();
         if (w != null) w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
 
-        Handler handler = new Handler(Looper.getMainLooper());
-        handler.postDelayed(() -> {
-            rain.stop();
-            if (!activity.isFinishing()) {
-                try { dialog.dismiss(); } catch (Exception ignored) {}
-                launch.run();
-            }
-        }, 1750);
+        handler.postDelayed(finishLaunch, 1750);
     }
 
     private static TextView text(Activity a, String value, int size, int color, boolean bold) {
@@ -133,8 +140,14 @@ public final class DiagnosticLaunch {
     private static LinearLayout.LayoutParams match() {
         return new LinearLayout.LayoutParams(-1, -2);
     }
-    private static int dp(Activity a, int value) {
-        return Math.round(value * a.getResources().getDisplayMetrics().density);
+    private static int dp(Context context, int value) {
+        return Math.round(value * context.getResources().getDisplayMetrics().density);
+    }
+
+    private static void dialogDismiss(AlertDialog dialog) {
+        if (dialog != null && dialog.isShowing()) {
+            try { dialog.dismiss(); } catch (Exception ignored) {}
+        }
     }
 
     private static final class CodeRainView extends View {
