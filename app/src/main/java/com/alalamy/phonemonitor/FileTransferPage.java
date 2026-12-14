@@ -396,8 +396,8 @@ public class FileTransferPage {
         wifiManager.createGroup(wifiChannel, new WifiP2pManager.ActionListener() {
             @Override public void onSuccess() {
                 setStatus("الهاتف جاهز للاستقبال عبر Wi-Fi Direct. جارٍ تجهيز رمز QR…");
+                receiverQrRequested = true;
                 startTcpServer();
-                showReceiverQrWhenReady();
             }
             @Override public void onFailure(int reason) {
                 wifiManager.requestConnectionInfo(wifiChannel, info -> {
