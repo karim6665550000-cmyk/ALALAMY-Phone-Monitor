@@ -198,7 +198,7 @@ final class CleanerPage {
         if (directory == null || !directory.exists()) return true;
         if (!directory.isDirectory()) return false;
         File[] children = directory.listFiles();
-        if (children == null) return !directory.exists() || directory.list().length == 0;
+        if (children == null) return false;
         boolean success = true;
         for (File child : children) success &= deleteRecursively(child);
         return success;
