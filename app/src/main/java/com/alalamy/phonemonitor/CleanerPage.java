@@ -89,14 +89,21 @@ final class CleanerPage {
     }
 
     private void clearOwnCache() {
-        long before = cacheBytes(activity.getCacheDir());
+        long before = totalCacheBytes();
         deleteChildren(activity.getCacheDir());
         File[] external = activity.getExternalCacheDirs();
         if (external != null) for (File dir : external) if (dir != null) deleteChildren(dir);
-        long after = cacheBytes(activity.getCacheDir());
+        long after = totalCacheBytes();
         updateSummary();
         Toast.makeText(activity, "تم تنظيف ذاكرة التطبيق المؤقتة. المساحة المستردة تقريبًا "
                 + format(Math.max(0, before - after)), Toast.LENGTH_LONG).show();
+    }
+
+    private long totalCacheBytes() {
+        long total = cacheBytes(activity.getCacheDir());
+        File[] external = activity.getExternalCacheDirs();
+        if (external != null) for (File dir : external) if (dir != null) total += cacheBytes(dir);
+        return total;
     }
 
     private long cacheBytes(File file) {
