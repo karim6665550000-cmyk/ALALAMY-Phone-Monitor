@@ -39,7 +39,7 @@ import android.provider.OpenableColumns;
 public class MainActivity extends Activity {
     private Uri pendingIncomingFile;
     private FileTransferPage fileTransferPage;
-    private AirPodsPage airPodsPage;
+    private AirPodsPage airPodsPage;\n    private FileManagerPage fileManagerPage;
     private static final int SAVE_INCOMING_FILE = 7102;
     private final int bg = Color.rgb(7, 11, 19);
     private final int panel = Color.rgb(17, 25, 39);
@@ -62,7 +62,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (fileTransferPage != null) fileTransferPage.onActivityResult(requestCode, resultCode, data);
+        if (fileTransferPage != null) fileTransferPage.onActivityResult(requestCode, resultCode, data);\n        if (fileManagerPage != null) fileManagerPage.onActivityResult(requestCode, resultCode, data);
         if (requestCode == SAVE_INCOMING_FILE && resultCode == RESULT_OK && data != null && data.getData() != null) {
             copyIncomingFile(data.getData());
         }
@@ -224,12 +224,12 @@ public class MainActivity extends Activity {
                 "clean", "منظف الهاتف", "تنظيف آمن للتخزين", Color.rgb(0, 145, 235),
                 () -> new CleanerPage(this).show(),
                 "battery", "توفير البطارية", "إعدادات الطاقة", Color.rgb(245, 105, 45),
-                () -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_SETTINGS));
+                () -> new BatteryDiagnosticsPage(this).show());
         addToolRow(page,
                 "files", "إدارة الملفات", "استعراض ملفات الجهاز", Color.rgb(0, 170, 125),
-                () -> openSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS, Settings.ACTION_SETTINGS),
+                () -> { fileManagerPage = new FileManagerPage(this); fileManagerPage.show(); },
                 "apps", "إدارة التطبيقات", "التطبيقات والمساحة", Color.rgb(0, 185, 145),
-                () -> openSettings(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, Settings.ACTION_APPLICATION_SETTINGS));
+                () -> new AppManagerPage(this).show());
         addToolRow(page,
                 "tests", "اختبارات الهاتف", "الشاشة واللمس والكاميرا", Color.rgb(90, 105, 225),
                 () -> new TestsPage(this).show(),
