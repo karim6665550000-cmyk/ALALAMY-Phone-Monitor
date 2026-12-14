@@ -453,7 +453,6 @@ public class FileTransferPage {
         try {
             com.google.zxing.integration.android.IntentIntegrator integrator =
                     new com.google.zxing.integration.android.IntentIntegrator(activity);
-            integrator.setCaptureActivity(com.journeyapps.barcodescanner.CaptureActivity.class);
             integrator.setDesiredBarcodeFormats(com.google.zxing.integration.android.IntentIntegrator.QR_CODE);
             integrator.setPrompt("وجّه الكاميرا إلى رمز الاستقبال في الهاتف الآخر");
             integrator.setBeepEnabled(false);
