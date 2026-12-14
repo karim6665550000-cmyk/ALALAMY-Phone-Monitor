@@ -78,6 +78,7 @@ public class FileTransferPage {
     private String receivedName;
     private volatile CountDownLatch receiveDecision;
     private volatile long lastProgressAt;
+    private int pendingPermissionAction = 0;
 
     public FileTransferPage(Activity activity) { this.activity = activity; }
 
@@ -165,6 +166,7 @@ public class FileTransferPage {
         if (wifiManager == null) { setupWifiDirect(); if (wifiManager == null) return; }
         if (!hasWifiPermission()) {
             String permission = Build.VERSION.SDK_INT >= 33 ? Manifest.permission.NEARBY_WIFI_DEVICES : Manifest.permission.ACCESS_FINE_LOCATION;
+            pendingPermissionAction = 1;
             activity.requestPermissions(new String[]{permission}, 7110);
             setStatus("اسمح بصلاحية الأجهزة القريبة ثم اضغط بحث مرة أخرى");
             return;
@@ -268,8 +270,10 @@ public class FileTransferPage {
         if (bluetooth == null) { setStatus("Bluetooth غير متاح"); return; }
         if (!hasBtScanPermission()) {
             if (Build.VERSION.SDK_INT >= 31) {
+                pendingPermissionAction = 2;
                 activity.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}, 7111);
             } else {
+                pendingPermissionAction = 2;
                 activity.requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 7111);
             }
             setStatus("اسمح بصلاحية Bluetooth أو الموقع المطلوبة لإصدار Android ثم اضغط البحث مرة أخرى");
@@ -297,6 +301,7 @@ public class FileTransferPage {
     private void startBluetoothServer() {
         if (bluetooth == null) { setStatus("Bluetooth غير مدعوم"); return; }
         if (!hasBtServerPermission()) {
+            pendingPermissionAction = 3;
             activity.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE}, 7111);
             setStatus("اسمح بصلاحية Bluetooth ثم اضغط استقبال مرة أخرى");
             return;
@@ -390,12 +395,28 @@ public class FileTransferPage {
         if (!files.isEmpty()) sendFiles(files);
     }
 
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode != 7110 && requestCode != 7111 && requestCode != 7112) return;
+        boolean granted = grantResults != null && grantResults.length > 0;
+        if (granted) for (int result : grantResults) granted &= result == PackageManager.PERMISSION_GRANTED;
+        int action = pendingPermissionAction;
+        pendingPermissionAction = 0;
+        if (!granted) {
+            setStatus("لم تُمنح الصلاحية المطلوبة. يمكنك السماح بها من إعدادات التطبيق ثم إعادة المحاولة.");
+            return;
+        }
+        if (action == 1) startWifiDiscovery();
+        else if (action == 2) startBluetoothDiscovery();
+        else if (action == 3) startBluetoothServer();
+        else if (action == 4) exportContacts();
+    }
     private void exportContacts() {
         if (activeSocket == null && activeBluetoothSocket == null) {
             setStatus("اتصل بالهاتف الجديد أولًا");
             return;
         }
         if (activity.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            pendingPermissionAction = 4;
             activity.requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 7112);
             setStatus("اسمح بالوصول إلى جهات الاتصال ثم اضغط نسخ جهات الاتصال مرة أخرى");
             return;
