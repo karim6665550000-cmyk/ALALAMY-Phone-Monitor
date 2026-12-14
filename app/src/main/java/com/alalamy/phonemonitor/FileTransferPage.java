@@ -558,7 +558,12 @@ public class FileTransferPage {
     }
 
     private void askSaveReceived() {
-        if (activity.isFinishing() || receivedTemp == null) return;
+        if (activity.isFinishing() || activity.isDestroyed() || receivedTemp == null) {
+            if (receivedTemp != null) receivedTemp.delete();
+            receivedTemp = null;
+            if (receiveDecision != null) receiveDecision.countDown();
+            return;
+        }
         setStatus("وصل الملف: " + receivedName);
         new AlertDialog.Builder(activity).setTitle("حفظ الملف المستلم")
                 .setMessage("تم استقبال " + receivedName + " بنجاح. اختر مكان الحفظ.")
@@ -585,7 +590,12 @@ public class FileTransferPage {
             receivedTemp.delete(); receivedTemp=null;
             setStatus("تم حفظ الملف بنجاح");
             if (receiveDecision != null) receiveDecision.countDown();
-        } catch (Exception e) { setStatus("تعذر حفظ الملف: " + e.getMessage()); }
+        } catch (Exception e) {
+            setStatus("تعذر حفظ الملف: " + e.getMessage());
+            if (receivedTemp != null) receivedTemp.delete();
+            receivedTemp = null;
+            if (receiveDecision != null) receiveDecision.countDown();
+        }
     }
 
     private void configureSocket(Socket socket) {
@@ -614,6 +624,7 @@ public class FileTransferPage {
         try { if (btReceiverRegistered) activity.unregisterReceiver(btReceiver); } catch (Exception ignored) {}
         wifiReceiverRegistered=false; btReceiverRegistered=false;
         if (receivedTemp != null) { receivedTemp.delete(); receivedTemp=null; }
+        if (receiveDecision != null) receiveDecision.countDown();
     }
 
     private String safeName(BluetoothDevice d) {
