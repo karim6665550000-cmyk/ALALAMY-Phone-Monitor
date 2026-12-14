@@ -428,8 +428,9 @@ public class FileTransferPage {
                 }
                 names.close();
                 if (done == 0) throw new java.io.IOException("لا توجد جهات اتصال لنقلها");
+                final int exportedCount = done;
                 main.post(() -> {
-                    setStatus("تم تجهيز " + done + " جهة اتصال. جارٍ إرسالها");
+                    setStatus("تم تجهيز " + exportedCount + " جهة اتصال. جارٍ إرسالها");
                     progressText.setText("ملف جهات الاتصال جاهز");
                 });
                 sendLocalFile(vcf, "جهات الاتصال.vcf");
