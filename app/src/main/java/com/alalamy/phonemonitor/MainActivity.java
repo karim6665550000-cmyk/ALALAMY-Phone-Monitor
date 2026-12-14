@@ -85,6 +85,16 @@ public class MainActivity extends Activity {
         buttonParams.topMargin = dp(18);
         page.addView(refresh, buttonParams);
 
+        Button diagnostics = new Button(this);
+        diagnostics.setText("اختبارات مكونات الهاتف");
+        diagnostics.setTextColor(Color.WHITE);
+        diagnostics.setAllCaps(false);
+        diagnostics.setBackground(rounded(navy, 14));
+        diagnostics.setOnClickListener(v -> new TestsPage(this).show());
+        LinearLayout.LayoutParams diagnosticsParams = matchWrap();
+        diagnosticsParams.topMargin = dp(10);
+        page.addView(diagnostics, diagnosticsParams);
+
         TextView footer = label("العالمي • إصدار 1.1.0", 12, muted, false);
         footer.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams footerParams = matchWrap();
