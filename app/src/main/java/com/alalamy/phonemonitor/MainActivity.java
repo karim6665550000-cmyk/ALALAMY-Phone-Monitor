@@ -116,7 +116,14 @@ public class MainActivity extends Activity {
         cleanCircle.setOnClickListener(v -> DiagnosticLaunch.show(MainActivity.this,
                 "منظف الهاتف", () -> new CleanerPage(MainActivity.this).show()));
         hero.addView(cleanCircle, ringParams);
-        TextView heroHint = label("فحص آمن • أدوات مستقلة • تقارير واضحة", 12, Color.rgb(220, 239, 255), false);\n        heroHint.setGravity(Gravity.CENTER);\n        LinearLayout.LayoutParams heroHintParams = matchWrap();\n        heroHintParams.topMargin = dp(14);\n        hero.addView(heroHint, heroHintParams);\n        page.addView(hero, matchWrap());\n\n        LinearLayout content = new LinearLayout(this);
+        TextView heroHint = label("فحص آمن • أدوات مستقلة • تقارير واضحة", 12, Color.rgb(220, 239, 255), false);
+        heroHint.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams heroHintParams = matchWrap();
+        heroHintParams.topMargin = dp(14);
+        hero.addView(heroHint, heroHintParams);
+        page.addView(hero, matchWrap());
+
+        LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(16), dp(20), dp(16), dp(28));
         content.setBackgroundColor(bg);
@@ -196,7 +203,7 @@ public class MainActivity extends Activity {
         card.setClickable(true);
         card.setFocusable(true);
         card.setContentDescription(title + ". " + detail);
-        card.setOnClickListener(v -> DiagnosticLaunch.show(MainActivity.this, title, action));\n        card.setContentDescription(title + ". " + detail);
+        card.setOnClickListener(v -> DiagnosticLaunch.show(MainActivity.this, title, action));
 
         LinearLayout iconTile = new LinearLayout(this);
         iconTile.setGravity(Gravity.CENTER);
@@ -243,6 +250,7 @@ public class MainActivity extends Activity {
         card.setElevation(dp(2));
         card.setClickable(true);
         card.setFocusable(true);
+        card.setContentDescription(title + ". " + detail);
         card.setOnClickListener(v -> DiagnosticLaunch.show(MainActivity.this, title, action));
 
         LinearLayout iconTile = new LinearLayout(this);
