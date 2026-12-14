@@ -189,7 +189,7 @@ public final class DiagnosticLaunch {
             paint.setShader(null);
 
             // Very subtle technical grid.
-            paint.setStrokeWidth(dp(getContext(), 0.6f));
+            paint.setStrokeWidth(1f);
             paint.setColor(Color.argb(13, 125, 190, 215));
             float grid = dp(getContext(), 34);
             for (float x = 0; x < w; x += grid) canvas.drawLine(x, 0, x, h, paint);
