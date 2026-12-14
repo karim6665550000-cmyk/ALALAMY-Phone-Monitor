@@ -43,10 +43,10 @@ public class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(Color.TRANSPARENT);
-        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        getWindow().setStatusBarColor(bg);
+        getWindow().setNavigationBarColor(bg);
         if (Build.VERSION.SDK_INT >= 30) {
-            getWindow().setDecorFitsSystemWindows(false);
+            getWindow().setDecorFitsSystemWindows(true);
         }
         buildScreen();
         refresh();
@@ -77,12 +77,12 @@ public class MainActivity extends Activity {
     private void buildScreen() {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setBackgroundColor(Color.WHITE);
+        scroll.setBackgroundColor(bg);
 
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        page.setBackgroundColor(Color.WHITE);
+        page.setBackgroundColor(bg);
         scroll.addView(page);
 
         LinearLayout hero = new LinearLayout(this);
@@ -115,7 +115,7 @@ public class MainActivity extends Activity {
 
         LinearLayout.LayoutParams ringParams = new LinearLayout.LayoutParams(dp(224), dp(224));
         ringParams.topMargin = dp(26);
-        TextView cleanCircle = label("ملفات غير مهمة\\n\\nينظف", 24, Color.WHITE, true);
+        TextView cleanCircle = label("ملفات غير مهمة\n\nينظف", 24, Color.WHITE, true);
         cleanCircle.setGravity(Gravity.CENTER);
         GradientDrawable ring = new GradientDrawable();
         ring.setShape(GradientDrawable.OVAL);
@@ -130,9 +130,9 @@ public class MainActivity extends Activity {
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(16), dp(20), dp(16), dp(28));
-        content.setBackgroundColor(Color.WHITE);
+        content.setBackgroundColor(bg);
 
-        TextView statusTitle = label("حالة الهاتف", 18, Color.rgb(35, 45, 58), true);
+        TextView statusTitle = label("حالة الهاتف", 18, white, true);
         statusTitle.setGravity(Gravity.RIGHT);
         content.addView(statusTitle, matchWrap());
         metrics = new LinearLayout(this);
@@ -141,7 +141,7 @@ public class MainActivity extends Activity {
         mp.topMargin = dp(12);
         content.addView(metrics, mp);
 
-        TextView toolsTitle = label("أدوات الهاتف", 19, Color.rgb(35, 45, 58), true);
+        TextView toolsTitle = label("أدوات الهاتف", 19, white, true);
         toolsTitle.setGravity(Gravity.RIGHT);
         LinearLayout.LayoutParams tp = matchWrap();
         tp.topMargin = dp(18);
@@ -154,14 +154,14 @@ public class MainActivity extends Activity {
         refresh.setTextColor(Color.WHITE);
         refresh.setAllCaps(false);
         refresh.setTextSize(15);
-        refresh.setBackground(rounded(Color.rgb(0, 112, 224), 18));
+        refresh.setBackground(rounded(accent, 18));
         refresh.setOnClickListener(v -> refresh());
         LinearLayout.LayoutParams rp = matchWrap();
         rp.topMargin = dp(12);
         content.addView(refresh, rp);
 
         TextView footer = label("ALALAMY PHONE CARE • فخرى العالمى", 11,
-                Color.rgb(120, 130, 145), false);
+                muted, false);
         footer.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams fp = matchWrap();
         fp.topMargin = dp(18);
@@ -216,7 +216,7 @@ public class MainActivity extends Activity {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER);
         card.setPadding(dp(8), dp(12), dp(8), dp(10));
-        card.setBackground(rounded(Color.WHITE, 18));
+        card.setBackground(rounded(panel, 18));
         card.setElevation(dp(2));
         card.setClickable(true);
         card.setFocusable(true);
@@ -227,14 +227,14 @@ public class MainActivity extends Activity {
         icon.setContentDescription("أيقونة " + title);
         card.addView(icon, new LinearLayout.LayoutParams(dp(66), dp(58)));
 
-        TextView name = label(title, 14, Color.rgb(45, 48, 55), true);
+        TextView name = label(title, 14, white, true);
         name.setGravity(Gravity.CENTER);
         name.setMaxLines(2);
         LinearLayout.LayoutParams nameParams = matchWrap();
         nameParams.topMargin = dp(7);
         card.addView(name, nameParams);
 
-        TextView hint = label(detail, 10, Color.rgb(115, 125, 140), false);
+        TextView hint = label(detail, 10, muted, false);
         hint.setGravity(Gravity.CENTER);
         hint.setMaxLines(2);
         LinearLayout.LayoutParams hintParams = matchWrap();
