@@ -51,7 +51,7 @@ final class CleanerPage {
         content.addView(summary, sp);
         updateSummary();
 
-        addButton(content, "فحص الملفات المؤقتة", this::updateSummary);
+        addButton(content, "فحص الملفات المؤقتة", this::scanTemporaryFiles);
         addButton(content, "تنظيف الملفات المؤقتة الخاصة بالتطبيق", () ->
                 new AlertDialog.Builder(activity)
                         .setTitle("تأكيد التنظيف")
@@ -79,6 +79,34 @@ final class CleanerPage {
 
         new AlertDialog.Builder(activity).setTitle("منظف الهاتف • العالمي")
                 .setView(content).setNegativeButton("إغلاق", null).show();
+    }
+
+    private void scanTemporaryFiles() {
+        if (summary == null) return;
+        summary.setText("جارٍ فحص الملفات المؤقتة ومساحة التخزين...");
+        Toast.makeText(activity, "بدأ فحص الملفات المؤقتة", Toast.LENGTH_SHORT).show();
+
+        Thread worker = new Thread(() -> {
+            long bytes = cacheBytes(activity.getCacheDir());
+            File[] external = activity.getExternalCacheDirs();
+            if (external != null) {
+                for (File dir : external) if (dir != null) bytes += cacheBytes(dir);
+            }
+            StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
+            long free = fs.getAvailableBytes();
+            String result = "مساحة التخزين المتاحة: " + format(free)
+                    + "\\nملفات مؤقتة خاصة بالتطبيق: " + format(bytes)
+                    + "\\n\\nاكتمل الفحص. هذه الملفات تخص تطبيق العالمي فقط."
+                    + "\\nلا يستطيع التطبيق مسح ذاكرة التطبيقات الأخرى تلقائيًا.";
+            activity.runOnUiThread(() -> {
+                if (summary != null && !activity.isFinishing()) {
+                    summary.setText(result);
+                    Toast.makeText(activity, "اكتمل فحص الملفات المؤقتة", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }, "AlAlamy-Cache-Scan");
+        worker.setDaemon(true);
+        worker.start();
     }
 
     private void updateSummary() {
