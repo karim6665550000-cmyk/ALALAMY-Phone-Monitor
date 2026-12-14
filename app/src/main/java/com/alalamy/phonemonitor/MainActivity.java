@@ -193,139 +193,52 @@ public class MainActivity extends Activity {
     }
 
     private void buildScreen() {
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setClipToPadding(false);
-        scroll.setBackgroundColor(bg);
+        new NextGenDashboard(this).show();
+    }
 
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        page.setPadding(dp(16), dp(18), dp(16), dp(28));
-        page.setBackgroundColor(bg);
-        scroll.addView(page);
-
-        // Brand header
-        LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        TextView brand = label("فخرى العالمى", 23, white, true);
-        header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView version = label("PHONE CARE  •  1.13.0", 9, accent, true);
-        version.setPadding(dp(10), dp(7), dp(10), dp(7));
-        version.setBackground(rounded(panel2, 20));
-        header.addView(version);
-        page.addView(header, matchWrap());
-
-        TextView welcome = label("كل أدوات العناية بهاتفك في مكان واحد", 12, muted, false);
-        LinearLayout.LayoutParams welcomeP = matchWrap();
-        welcomeP.topMargin = dp(5);
-        welcomeP.bottomMargin = dp(16);
-        page.addView(welcome, welcomeP);
-
-        // Main action hero
-        LinearLayout hero = new LinearLayout(this);
-        hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setPadding(dp(18), dp(18), dp(18), dp(18));
-        GradientDrawable heroBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.rgb(10, 100, 190), Color.rgb(8, 45, 83), Color.rgb(13, 28, 47)});
-        heroBg.setCornerRadius(dp(24));
-        heroBg.setStroke(dp(1), Color.rgb(38, 113, 168));
-        hero.setBackground(heroBg);
-
-        TextView overline = label("SMART PHONE CENTER", 10, Color.rgb(151, 222, 255), true);
-        hero.addView(overline, matchWrap());
-        TextView heroTitle = label("خلّي أداء هاتفك\nدايمًا تحت السيطرة", 23, Color.WHITE, true);
-        LinearLayout.LayoutParams titleP = matchWrap();
-        titleP.topMargin = dp(9);
-        hero.addView(heroTitle, titleP);
-        TextView heroDesc = label("فحص سريع وتنظيف آمن ومتابعة دقيقة لمكونات الجهاز.", 12,
-                Color.rgb(215, 232, 249), false);
-        LinearLayout.LayoutParams descP = matchWrap();
-        descP.topMargin = dp(7);
-        hero.addView(heroDesc, descP);
-
-        Button scan = new Button(this);
-        scan.setText("ابدأ فحص التخزين  ›");
-        scan.setTextSize(13);
-        scan.setTextColor(Color.WHITE);
-        scan.setAllCaps(false);
-        scan.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        scan.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.argb(45,255,255,255)),
-                rounded(Color.rgb(0, 167, 166), 14), null));
-        scan.setOnClickListener(v -> DiagnosticLaunch.show(MainActivity.this,
-                "فحص التخزين", () -> new CleanerPage(MainActivity.this).show()));
-        LinearLayout.LayoutParams scanP = new LinearLayout.LayoutParams(-1, dp(48));
-        scanP.topMargin = dp(16);
-        hero.addView(scan, scanP);
-        LinearLayout.LayoutParams heroP = matchWrap();
-        heroP.bottomMargin = dp(14);
-        page.addView(hero, heroP);
-
-        // At-a-glance device snapshot
-        LinearLayout stats = new LinearLayout(this);
-        stats.setOrientation(LinearLayout.HORIZONTAL);
-        stats.setGravity(Gravity.CENTER_VERTICAL);
-        stats.addView(snapshotCard("BATTERY", batteryPercent(), "مستوى البطارية", accent),
-                new LinearLayout.LayoutParams(0, dp(88), 1));
-        View statGap = new View(this);
-        stats.addView(statGap, new LinearLayout.LayoutParams(dp(9), 1));
-        stats.addView(snapshotCard("DEVICE", shortModel(), "الجهاز الحالي", blue),
-                new LinearLayout.LayoutParams(0, dp(88), 1));
-        LinearLayout.LayoutParams statsP = matchWrap();
-        statsP.bottomMargin = dp(22);
-        page.addView(stats, statsP);
-
-        LinearLayout section = new LinearLayout(this);
-        section.setOrientation(LinearLayout.HORIZONTAL);
-        section.setGravity(Gravity.CENTER_VERTICAL);
-        TextView toolsTitle = label("مركز الأدوات", 19, white, true);
-        section.addView(toolsTitle, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView count = label("13 أداة", 10, muted, true);
-        section.addView(count);
-        LinearLayout.LayoutParams sectionP = matchWrap();
-        sectionP.bottomMargin = dp(12);
-        page.addView(section, sectionP);
-
-        EditText search = new EditText(this);
-        search.setSingleLine(true);
-        search.setTextSize(13);
-        search.setTextColor(white);
-        search.setHintTextColor(muted);
-        search.setHint("ابحث عن أداة…");
-        search.setPadding(dp(16), 0, dp(16), 0);
-        search.setCompoundDrawablePadding(dp(10));
-        search.setBackground(rounded(panel2, 15));
-        LinearLayout.LayoutParams searchP = new LinearLayout.LayoutParams(-1, dp(50));
-        searchP.bottomMargin = dp(12);
-        page.addView(search, searchP);
-
-        LinearLayout toolContainer = new LinearLayout(this);
-        toolContainer.setOrientation(LinearLayout.VERTICAL);
-        page.addView(toolContainer, matchWrap());
-        addToolGrid(toolContainer);
-        TextView emptyResults = label("مفيش أدوات مطابقة للبحث. جرّب كلمة تانية.", 12, muted, false);
-        emptyResults.setGravity(Gravity.CENTER);
-        emptyResults.setPadding(dp(16), dp(18), dp(16), dp(18));
-        emptyResults.setBackground(rounded(panel, 15));
-        emptyResults.setVisibility(View.GONE);
-        LinearLayout.LayoutParams emptyP = matchWrap();
-        emptyP.bottomMargin = dp(10);
-        page.addView(emptyResults, emptyP);
-        search.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
-                filterToolRows(toolContainer, s == null ? "" : s.toString().trim().toLowerCase(Locale.ROOT), emptyResults);
-            }
-            @Override public void afterTextChanged(Editable e) {}
-        });
-
-        TextView footer = label("ALALAMY PHONE CARE  •  صُنع بعناية", 10, muted, false);
-        footer.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams fp = matchWrap();
-        fp.topMargin = dp(18);
-        page.addView(footer, fp);
-        setContentView(scroll);
+    /** Routes each dashboard tile to its own feature module. */
+    void openNextGenTool(String key) {
+        switch (key) {
+            case "clean":
+                DiagnosticLaunch.show(this, "العناية والتنظيف", () -> new CleanerPage(this).show());
+                break;
+            case "device":
+                DiagnosticLaunch.show(this, "حالة الجهاز", this::showDeviceStatus);
+                break;
+            case "transfer":
+                DiagnosticLaunch.show(this, "نقل واستنساخ الملفات", this::openFileTransfer);
+                break;
+            case "wifi":
+                DiagnosticLaunch.show(this, "مراقبة الشبكة", () -> new WifiMonitorPage(this).show());
+                break;
+            case "bluetooth":
+                DiagnosticLaunch.show(this, "السماعات والبلوتوث", () -> {
+                    airPodsPage = new AirPodsPage(this);
+                    airPodsPage.show();
+                });
+                break;
+            case "files":
+                DiagnosticLaunch.show(this, "إدارة الملفات", () -> {
+                    fileManagerPage = new FileManagerPage(this);
+                    fileManagerPage.show();
+                });
+                break;
+            case "apps":
+                DiagnosticLaunch.show(this, "إدارة التطبيقات", () -> new AppManagerPage(this).show());
+                break;
+            case "memory":
+                DiagnosticLaunch.show(this, "مراقبة الذاكرة", () -> new RamMonitorPage(this).show());
+                break;
+            case "tests":
+                DiagnosticLaunch.show(this, "اختبارات الهاتف", () -> new TestsPage(this).show());
+                break;
+            case "security":
+                DiagnosticLaunch.show(this, "الأمان والخصوصية", () -> new GuardPage(this).show());
+                break;
+            default:
+                Toast.makeText(this, "الأداة غير متاحة في هذا الإصدار", Toast.LENGTH_SHORT).show();
+                break;
+        }
     }
 
     private void filterToolRows(LinearLayout container, String query, TextView emptyResults) {
