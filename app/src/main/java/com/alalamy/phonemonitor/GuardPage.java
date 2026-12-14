@@ -65,7 +65,7 @@ final class GuardPage {
         TextView brand=text("فخرى العالمى  •  ALALAMY GUARD",13,cyan,true);root.addView(brand,match());
         LinearLayout score=card();
         TextView scoreTitle=text("مؤشر إعدادات الأمان",14,muted,true);score.addView(scoreTitle,match());
-        TextView number=text(s.score+"\\n/100",30,white,true);number.setGravity(Gravity.CENTER);
+        TextView number=text(s.score+"\n/100",30,white,true);number.setGravity(Gravity.CENTER);
         GradientDrawable ring=new GradientDrawable();ring.setShape(GradientDrawable.OVAL);
         ring.setColor(Color.rgb(10,29,48));ring.setStroke(dp(6),cyan);number.setBackground(ring);
         LinearLayout.LayoutParams np=new LinearLayout.LayoutParams(dp(132),dp(132));np.gravity=Gravity.CENTER;np.topMargin=dp(12);score.addView(number,np);
@@ -86,7 +86,7 @@ final class GuardPage {
     private void showReport(){
         Snapshot s=scan();LinearLayout root=base();
         TextView heading=text("نتيجة الفحص",22,white,true);heading.setGravity(Gravity.CENTER);root.addView(heading,match());
-        TextView score=text(s.score+"\\n/100",30,cyan,true);score.setGravity(Gravity.CENTER);
+        TextView score=text(s.score+"\n/100",30,cyan,true);score.setGravity(Gravity.CENTER);
         GradientDrawable ring=new GradientDrawable();ring.setShape(GradientDrawable.OVAL);ring.setColor(panel);ring.setStroke(dp(6),cyan);score.setBackground(ring);
         LinearLayout.LayoutParams sc=new LinearLayout.LayoutParams(dp(132),dp(132));sc.gravity=Gravity.CENTER;sc.topMargin=dp(10);root.addView(score,sc);
         for(String item:s.items)addResult(root,item);
