@@ -11,141 +11,170 @@ import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.LinearLayout;
 import java.util.List;
 
-/** اختبارات تفاعلية آمنة للمكونات التي يمكن فحصها من واجهات Android العامة. */
-class TestsPage extends Page {
-    TestsPage(MainActivity activity) { super(activity); }
+/** اختبارات يدوية آمنة لمكونات الهاتف باستخدام واجهات Android العامة. */
+final class TestsPage {
+    private final MainActivity activity;
 
-    @Override void show() {
-        root.removeAllViews();
-        root.addView(ui.title("اختبارات مكونات الهاتف"));
-        root.addView(ui.label("اختبارات يدوية لا تغيّر إعدادات الجهاز ولا ترسل بيانات للخارج.",
-                12, Ui.MUTED, false), ui.spaced(0, 14));
-        ui.card(root, "اختبار الشاشة", "الألوان والسطوع", "اعرض ألوانًا كاملة الشاشة لاكتشاف البقع أو اختلاف الألوان بصريًا.");
-        root.addView(ui.button("بدء اختبار الشاشة والألوان", this::showColorTest));
-        ui.card(root, "اختبار اللمس", "تغطية مناطق الشاشة", "المس كل مربعات الشبكة للتأكد من استجابة مناطق الشاشة.");
-        root.addView(ui.button("بدء اختبار اللمس", this::showTouchTest));
-        ui.card(root, "المستشعرات", sensorCount(), "عرض المستشعرات التي يعلن عنها نظام Android في جهازك.");
-        root.addView(ui.button("عرض قائمة المستشعرات", this::showSensors));
-        ui.card(root, "الكاميرات", cameraCount(), "عرض الكاميرات التي يكشفها النظام دون تشغيلها أو التقاط صور.");
-        root.addView(ui.button("عرض معلومات الكاميرات", this::showCameras));
-        root.addView(ui.label("مهم: الاختبارات البصرية لا تثبت سلامة المكوّن بشكل قطعي. اختبارات الميكروفون والسماعة والكاميرا تحتاج تشغيلًا واختبارًا فعليًا بإذن المستخدم.",
-                11, Ui.MUTED, false), ui.spaced(14, 8));
+    TestsPage(MainActivity activity) {
+        this.activity = activity;
     }
 
-    private String sensorCount() {
-        SensorManager sm = (SensorManager) activity.getSystemService(Context.SENSOR_SERVICE);
-        return sm == null ? "غير متاح" : sm.getSensorList(Sensor.TYPE_ALL).size() + " مستشعر";
+    void show() {
+        String sensorSummary = sensorCount() + " مستشعر";
+        String cameraSummary = cameraCount() + " كاميرا";
+        LinearLayout content = new LinearLayout(activity);
+        content.setOrientation(LinearLayout.VERTICAL);
+        int pad = dp(18);
+        content.setPadding(pad, pad, pad, pad);
+        addButton(content, "اختبار ألوان الشاشة", this::showColorTest);
+        addButton(content, "اختبار مناطق اللمس", this::showTouchTest);
+        addButton(content, "المستشعرات • " + sensorSummary, this::showSensors);
+        addButton(content, "الكاميرات • " + cameraSummary, this::showCameras);
+        new AlertDialog.Builder(activity).setTitle("اختبارات مكونات الهاتف")
+                .setView(content).setNegativeButton("رجوع", null).show();
     }
 
-    private String cameraCount() {
+    private void addButton(LinearLayout parent, String title, Runnable action) {
+        android.widget.Button button = new android.widget.Button(activity);
+        button.setText(title);
+        button.setAllCaps(false);
+        button.setOnClickListener(v -> action.run());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        params.bottomMargin = dp(8);
+        parent.addView(button, params);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * activity.getResources().getDisplayMetrics().density);
+    }
+
+    private int sensorCount() {
+        SensorManager manager = (SensorManager) activity.getSystemService(Context.SENSOR_SERVICE);
+        return manager == null ? 0 : manager.getSensorList(Sensor.TYPE_ALL).size();
+    }
+
+    private int cameraCount() {
         try {
-            CameraManager cm = (CameraManager) activity.getSystemService(Context.CAMERA_SERVICE);
-            return cm == null ? "غير متاح" : cm.getCameraIdList().length + " كاميرا";
-        } catch (Exception e) {
-            return "غير متاح على هذا الجهاز";
+            CameraManager manager = (CameraManager) activity.getSystemService(Context.CAMERA_SERVICE);
+            return manager == null ? 0 : manager.getCameraIdList().length;
+        } catch (Exception ignored) {
+            return 0;
         }
     }
 
     private void showColorTest() {
         final int[] colors = {Color.WHITE, Color.BLACK, Color.RED, Color.GREEN, Color.BLUE, Color.GRAY};
-        final String[] labels = {"أبيض", "أسود", "أحمر", "أخضر", "أزرق", "رمادي"};
+        final String[] names = {"أبيض", "أسود", "أحمر", "أخضر", "أزرق", "رمادي"};
         final int[] index = {0};
-        final AlertDialog dialog = new AlertDialog.Builder(activity)
-                .setTitle("اختبار ألوان الشاشة")
-                .setMessage("اضغط التالي للتبديل بين الألوان. اضغط إنهاء عند الانتهاء.")
-                .setPositiveButton("التالي", null)
-                .setNegativeButton("إنهاء", (d, w) -> { })
-                .create();
-        dialog.setOnShowListener(ignored -> {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-                index[0] = (index[0] + 1) % colors.length;
-                dialog.getWindow().getDecorView().setBackgroundColor(colors[index[0]]);
-                dialog.setTitle("اختبار الشاشة • " + labels[index[0]]);
-            });
-            dialog.getWindow().getDecorView().setBackgroundColor(colors[0]);
-            dialog.setTitle("اختبار الشاشة • " + labels[0]);
-        });
+        final View colorView = new View(activity);
+        colorView.setBackgroundColor(colors[0]);
+        AlertDialog dialog = new AlertDialog.Builder(activity).setTitle("اختبار الشاشة • " + names[0])
+                .setView(colorView).setPositiveButton("التالي", null)
+                .setNegativeButton("إنهاء", null).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    index[0] = (index[0] + 1) % colors.length;
+                    colorView.setBackgroundColor(colors[index[0]]);
+                    dialog.setTitle("اختبار الشاشة • " + names[index[0]]);
+                }));
         dialog.show();
     }
 
     private void showTouchTest() {
-        final TouchGrid grid = new TouchGrid(activity);
-        AlertDialog dialog = new AlertDialog.Builder(activity)
-                .setTitle("اختبار استجابة اللمس")
-                .setView(grid)
-                .setPositiveButton("إعادة", (d, w) -> showTouchTest())
-                .setNegativeButton("إنهاء", null)
-                .create();
-        dialog.show();
+        TouchGrid grid = new TouchGrid(activity);
+        new AlertDialog.Builder(activity).setTitle("اختبار استجابة اللمس")
+                .setView(grid).setPositiveButton("إعادة", (d, w) -> showTouchTest())
+                .setNegativeButton("إنهاء", null).show();
     }
 
     private void showSensors() {
-        SensorManager sm = (SensorManager) activity.getSystemService(Context.SENSOR_SERVICE);
-        if (sm == null) {
-            new AlertDialog.Builder(activity).setMessage("قائمة المستشعرات غير متاحة.").setPositiveButton("إغلاق", null).show();
+        SensorManager manager = (SensorManager) activity.getSystemService(Context.SENSOR_SERVICE);
+        if (manager == null) {
+            showMessage("قائمة المستشعرات غير متاحة.");
             return;
         }
-        List<Sensor> sensors = sm.getSensorList(Sensor.TYPE_ALL);
-        StringBuilder text = new StringBuilder();
+        List<Sensor> sensors = manager.getSensorList(Sensor.TYPE_ALL);
+        StringBuilder result = new StringBuilder();
         for (Sensor sensor : sensors) {
-            text.append("• ").append(sensor.getName()).append("\n")
-                    .append("  ").append(sensor.getVendor()).append(" — ")
-                    .append(sensor.getMaximumRange()).append("\n\n");
+            result.append("• ").append(sensor.getName()).append('\n')
+                    .append("  ").append(sensor.getVendor())
+                    .append(" — النطاق: ").append(sensor.getMaximumRange()).append("\n\n");
         }
-        if (text.length() == 0) text.append("لم يعلن النظام عن مستشعرات.");
-        new AlertDialog.Builder(activity).setTitle("مستشعرات الهاتف")
-                .setMessage(text.toString()).setPositiveButton("إغلاق", null).show();
+        if (result.length() == 0) result.append("لم يعلن النظام عن مستشعرات.");
+        showMessage(result.toString());
     }
 
     private void showCameras() {
-        StringBuilder text = new StringBuilder();
+        StringBuilder result = new StringBuilder();
         try {
-            CameraManager cm = (CameraManager) activity.getSystemService(Context.CAMERA_SERVICE);
-            if (cm == null) throw new IllegalStateException();
-            for (String id : cm.getCameraIdList()) {
-                CameraCharacteristics c = cm.getCameraCharacteristics(id);
-                Integer facing = c.get(CameraCharacteristics.LENS_FACING);
-                String side = facing == null ? "غير محدد" :
-                        facing == CameraCharacteristics.LENS_FACING_FRONT ? "أمامية" :
-                        facing == CameraCharacteristics.LENS_FACING_BACK ? "خلفية" : "خارجية";
-                text.append("الكاميرا ").append(id).append(": ").append(side).append("\n");
+            CameraManager manager = (CameraManager) activity.getSystemService(Context.CAMERA_SERVICE);
+            if (manager == null) throw new IllegalStateException("Camera service unavailable");
+            for (String id : manager.getCameraIdList()) {
+                CameraCharacteristics characteristics = manager.getCameraCharacteristics(id);
+                Integer facing = characteristics.get(CameraCharacteristics.LENS_FACING);
+                String side = facing == null ? "غير محدد"
+                        : facing == CameraCharacteristics.LENS_FACING_FRONT ? "أمامية"
+                        : facing == CameraCharacteristics.LENS_FACING_BACK ? "خلفية" : "خارجية";
+                result.append("الكاميرا ").append(id).append(": ").append(side).append('\n');
             }
         } catch (Exception e) {
-            text.append("تعذر قراءة معلومات الكاميرات على هذا الجهاز.");
+            result.append("تعذر قراءة معلومات الكاميرات على هذا الجهاز.");
         }
-        if (text.length() == 0) text.append("لم يتم العثور على كاميرات.");
-        new AlertDialog.Builder(activity).setTitle("معلومات الكاميرات")
-                .setMessage(text.toString()).setPositiveButton("إغلاق", null).show();
+        if (result.length() == 0) result.append("لم يتم العثور على كاميرات.");
+        showMessage(result.toString());
     }
 
-    private static class TouchGrid extends View {
+    private void showMessage(String message) {
+        new AlertDialog.Builder(activity).setTitle("نتيجة الفحص").setMessage(message)
+                .setPositiveButton("إغلاق", null).show();
+    }
+
+    private static final class TouchGrid extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final boolean[][] touched = new boolean[4][6];
         private int count;
-        TouchGrid(Context context) { super(context); setMinimumHeight(520); setBackgroundColor(Color.rgb(5, 10, 22)); }
+
+        TouchGrid(Context context) {
+            super(context);
+            setMinimumHeight(520);
+            setBackgroundColor(Color.rgb(5, 10, 22));
+        }
+
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            float cw = getWidth() / 4f, ch = getHeight() / 6f;
+            float cellWidth = getWidth() / 4f;
+            float cellHeight = getHeight() / 6f;
             paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTextSize(25);
-            for (int y=0;y<6;y++) for(int x=0;x<4;x++) {
-                paint.setColor(touched[x][y] ? Color.rgb(0, 180, 150) : Color.rgb(30, 58, 86));
-                paint.setStyle(Paint.Style.FILL);
-                canvas.drawRoundRect(x*cw+5,y*ch+5,(x+1)*cw-5,(y+1)*ch-5,12,12,paint);
-                paint.setColor(Color.WHITE);
-                canvas.drawText(touched[x][y] ? "✓" : "المس", x*cw+cw/2, y*ch+ch/2+8, paint);
+            paint.setTextSize(22);
+            for (int y = 0; y < 6; y++) {
+                for (int x = 0; x < 4; x++) {
+                    paint.setColor(touched[x][y] ? Color.rgb(0, 180, 150) : Color.rgb(30, 58, 86));
+                    canvas.drawRoundRect(x * cellWidth + 5, y * cellHeight + 5,
+                            (x + 1) * cellWidth - 5, (y + 1) * cellHeight - 5, 12, 12, paint);
+                    paint.setColor(Color.WHITE);
+                    canvas.drawText(touched[x][y] ? "✓" : "المس",
+                            x * cellWidth + cellWidth / 2, y * cellHeight + cellHeight / 2 + 8, paint);
+                }
             }
-            paint.setTextSize(15);
+            paint.setTextSize(14);
             paint.setColor(Color.WHITE);
-            canvas.drawText("تم اختبار "+count+" من 24 منطقة", getWidth()/2f, getHeight()-8, paint);
+            canvas.drawText("تم اختبار " + count + " من 24 منطقة",
+                    getWidth() / 2f, getHeight() - 8, paint);
         }
+
         @Override public boolean onTouchEvent(MotionEvent event) {
-            if(event.getAction()==MotionEvent.ACTION_DOWN || event.getAction()==MotionEvent.ACTION_MOVE) {
-                int x=Math.min(3,Math.max(0,(int)(event.getX()*4/getWidth())));
-                int y=Math.min(5,Math.max(0,(int)(event.getY()*6/getHeight())));
-                if(!touched[x][y]) { touched[x][y]=true; count++; invalidate(); }
+            if (event.getAction() == MotionEvent.ACTION_DOWN || event.getAction() == MotionEvent.ACTION_MOVE) {
+                int x = Math.min(3, Math.max(0, (int) (event.getX() * 4 / Math.max(1, getWidth()))));
+                int y = Math.min(5, Math.max(0, (int) (event.getY() * 6 / Math.max(1, getHeight()))));
+                if (!touched[x][y]) {
+                    touched[x][y] = true;
+                    count++;
+                    invalidate();
+                }
                 return true;
             }
             return true;
