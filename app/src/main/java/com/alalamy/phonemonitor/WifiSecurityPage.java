@@ -94,7 +94,7 @@ final class WifiSecurityPage extends Page {
             WifiManager wifi = (WifiManager) activity.getApplicationContext()
                     .getSystemService(Context.WIFI_SERVICE);
             return wifi == null ? null : wifi.getConnectionInfo();
-        } catch (SecurityException | RuntimeException e) {
+        } catch (RuntimeException e) {
             return null;
         }
     }
