@@ -443,6 +443,7 @@ public class FileTransferPage {
     }
 
     private void startQrScanner() {
+        manualDisconnect = false;
         try {
             com.google.zxing.integration.android.IntentIntegrator integrator =
                     new com.google.zxing.integration.android.IntentIntegrator(activity);
@@ -556,7 +557,8 @@ public class FileTransferPage {
                     }
                 }
             } catch (Exception e) {
-                if (!closed) setStatus("تعذر تشغيل خادم Wi-Fi Direct: " + e.getMessage());
+                if (!closed && !manualDisconnect)
+                    setStatus("تعذر تشغيل خادم Wi-Fi Direct: " + e.getMessage());
             } finally {
                 listeningTcpServer = null;
                 serverThread = null;
