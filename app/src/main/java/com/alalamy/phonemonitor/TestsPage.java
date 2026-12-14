@@ -7,12 +7,12 @@ import android.graphics.Color;
 import android.graphics.Paint;
 import android.hardware.Sensor;
 import android.hardware.SensorManager;
-import android.hardware.camera2.CameraCharacteristics;
-import android.hardware.camera2.CameraManager;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.LinearLayout;
 import java.util.List;
+import android.content.Intent;
+import android.provider.MediaStore;
 
 /** اختبارات يدوية آمنة لمكونات الهاتف باستخدام واجهات Android العامة. */
 final class TestsPage {
@@ -24,7 +24,6 @@ final class TestsPage {
 
     void show() {
         String sensorSummary = sensorCount() + " مستشعر";
-        String cameraSummary = cameraCount() + " كاميرا";
         LinearLayout content = new LinearLayout(activity);
         content.setOrientation(LinearLayout.VERTICAL);
         int pad = dp(18);
@@ -32,7 +31,7 @@ final class TestsPage {
         addButton(content, "اختبار ألوان الشاشة", this::showColorTest);
         addButton(content, "اختبار مناطق اللمس", this::showTouchTest);
         addButton(content, "المستشعرات • " + sensorSummary, this::showSensors);
-        addButton(content, "الكاميرات • " + cameraSummary, this::showCameras);
+        addButton(content, "فتح الكاميرا للاختبار", this::openCamera);
         new AlertDialog.Builder(activity).setTitle("اختبارات مكونات الهاتف")
                 .setView(content).setNegativeButton("رجوع", null).show();
     }
@@ -57,12 +56,11 @@ final class TestsPage {
         return manager == null ? 0 : manager.getSensorList(Sensor.TYPE_ALL).size();
     }
 
-    private int cameraCount() {
+    private void openCamera() {
         try {
-            CameraManager manager = (CameraManager) activity.getSystemService(Context.CAMERA_SERVICE);
-            return manager == null ? 0 : manager.getCameraIdList().length;
+            activity.startActivity(new Intent(MediaStore.ACTION_IMAGE_CAPTURE));
         } catch (Exception ignored) {
-            return 0;
+            showMessage("تطبيق الكاميرا غير متاح على هذا الجهاز.");
         }
     }
 
@@ -108,26 +106,6 @@ final class TestsPage {
         showMessage(result.toString());
     }
 
-    private void showCameras() {
-        StringBuilder result = new StringBuilder();
-        try {
-            CameraManager manager = (CameraManager) activity.getSystemService(Context.CAMERA_SERVICE);
-            if (manager == null) throw new IllegalStateException("Camera service unavailable");
-            for (String id : manager.getCameraIdList()) {
-                CameraCharacteristics characteristics = manager.getCameraCharacteristics(id);
-                Integer facing = characteristics.get(CameraCharacteristics.LENS_FACING);
-                String side = facing == null ? "غير محدد"
-                        : facing == CameraCharacteristics.LENS_FACING_FRONT ? "أمامية"
-                        : facing == CameraCharacteristics.LENS_FACING_BACK ? "خلفية" : "خارجية";
-                result.append("الكاميرا ").append(id).append(": ").append(side).append('\n');
-            }
-        } catch (Exception e) {
-            result.append("تعذر قراءة معلومات الكاميرات على هذا الجهاز.");
-        }
-        if (result.length() == 0) result.append("لم يتم العثور على كاميرات.");
-        showMessage(result.toString());
-    }
-
     private void showMessage(String message) {
         new AlertDialog.Builder(activity).setTitle("نتيجة الفحص").setMessage(message)
                 .setPositiveButton("إغلاق", null).show();
@@ -140,14 +118,16 @@ final class TestsPage {
 
         TouchGrid(Context context) {
             super(context);
-            setMinimumHeight(520);
+            setMinimumHeight(dp(context, 520));
             setBackgroundColor(Color.rgb(5, 10, 22));
         }
 
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
             float cellWidth = getWidth() / 4f;
-            float cellHeight = getHeight() / 6f;
+            float footerHeight = dp(getContext(), 36);
+            float gridHeight = Math.max(1f, getHeight() - footerHeight);
+            float cellHeight = gridHeight / 6f;
             paint.setTextAlign(Paint.Align.CENTER);
             paint.setTextSize(22);
             for (int y = 0; y < 6; y++) {
@@ -162,14 +142,25 @@ final class TestsPage {
             }
             paint.setTextSize(14);
             paint.setColor(Color.WHITE);
+            paint.setColor(Color.rgb(5, 10, 22));
+            canvas.drawRect(0, gridHeight, getWidth(), getHeight(), paint);
+            paint.setColor(Color.WHITE);
+            paint.setTextSize(14);
             canvas.drawText("تم اختبار " + count + " من 24 منطقة",
-                    getWidth() / 2f, getHeight() - 8, paint);
+                    getWidth() / 2f, gridHeight + footerHeight * 0.68f, paint);
+        }
+
+        private static int dp(Context context, int value) {
+            return Math.round(value * context.getResources().getDisplayMetrics().density);
         }
 
         @Override public boolean onTouchEvent(MotionEvent event) {
             if (event.getAction() == MotionEvent.ACTION_DOWN || event.getAction() == MotionEvent.ACTION_MOVE) {
                 int x = Math.min(3, Math.max(0, (int) (event.getX() * 4 / Math.max(1, getWidth()))));
-                int y = Math.min(5, Math.max(0, (int) (event.getY() * 6 / Math.max(1, getHeight()))));
+                float footerHeight = dp(getContext(), 36);
+                float gridHeight = Math.max(1f, getHeight() - footerHeight);
+                if (event.getY() >= gridHeight) return true;
+                int y = Math.min(5, Math.max(0, (int) (event.getY() * 6 / gridHeight)));
                 if (!touched[x][y]) {
                     touched[x][y] = true;
                     count++;
