@@ -238,13 +238,14 @@ public class FileTransferPage {
     private boolean hasBtPermission() {
         return Build.VERSION.SDK_INT < 31 ||
                 (activity.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
-                 activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED);
+                 activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED &&
+                 activity.checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) == PackageManager.PERMISSION_GRANTED);
     }
 
     private void startBluetoothDiscovery() {
         if (bluetooth == null) { setStatus("Bluetooth غير متاح"); return; }
         if (Build.VERSION.SDK_INT >= 31 && !hasBtPermission()) {
-            activity.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}, 7111);
+            activity.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE}, 7111);
             setStatus("اسمح بصلاحية Bluetooth ثم اضغط البحث مرة أخرى");
             return;
         }
@@ -270,7 +271,7 @@ public class FileTransferPage {
     private void startBluetoothServer() {
         if (bluetooth == null) { setStatus("Bluetooth غير مدعوم"); return; }
         if (Build.VERSION.SDK_INT >= 31 && !hasBtPermission()) {
-            activity.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN}, 7111);
+            activity.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_ADVERTISE}, 7111);
             setStatus("اسمح بصلاحية Bluetooth ثم اضغط استقبال مرة أخرى");
             return;
         }
