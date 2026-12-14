@@ -30,9 +30,9 @@ final class TestsPage {
         content.setPadding(pad, pad, pad, pad);
         addButton(content, "اختبار ألوان الشاشة", this::showColorTest);
         addButton(content, "اختبار مناطق اللمس", this::showTouchTest);
-        addButton(content, "المستشعرات • " + sensorSummary, this::showSensors);
+        addButton(content, "عرض المستشعرات • " + sensorSummary, this::showSensors);
         addButton(content, "فتح الكاميرا للاختبار", this::openCamera);
-        new AlertDialog.Builder(activity).setTitle("اختبارات مكونات الهاتف")
+        new AlertDialog.Builder(activity).setTitle("أدوات اختبار مكونات الهاتف")
                 .setView(content).setNegativeButton("رجوع", null).show();
     }
 
@@ -118,7 +118,7 @@ final class TestsPage {
 
         TouchGrid(Context context) {
             super(context);
-            setMinimumHeight(dp(context, 520));
+            setMinimumHeight(dp(context, 420));
             setBackgroundColor(Color.rgb(5, 10, 22));
         }
 
