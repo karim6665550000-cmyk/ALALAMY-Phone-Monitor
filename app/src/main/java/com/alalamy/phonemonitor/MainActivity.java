@@ -279,7 +279,7 @@ public class MainActivity extends Activity {
         if (ramSummary == null) return;
         ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
         if (manager == null) {
-            ramSummary.setText("RAM\\nتعذرت قراءة الذاكرة");
+            ramSummary.setText("RAM\nتعذرت قراءة الذاكرة");
             ramSummary.setContentDescription("تعذرت قراءة معلومات الذاكرة");
             return;
         }
@@ -289,7 +289,7 @@ public class MainActivity extends Activity {
         long available = info.availMem;
         long used = Math.max(0L, total - available);
         int percent = total > 0 ? (int) Math.min(100, (used * 100L) / total) : 0;
-        ramSummary.setText("RAM\\n" + percent + "% مستخدم\\n"
+        ramSummary.setText("RAM\n" + percent + "% مستخدم\\n"
                 + Ui.size(used) + " مستخدم\\n" + Ui.size(available) + " متاح");
         ramSummary.setContentDescription("استخدام الذاكرة " + percent + " بالمئة. "
                 + Ui.size(used) + " مستخدم و" + Ui.size(available) + " متاح");
