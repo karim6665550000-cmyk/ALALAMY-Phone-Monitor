@@ -289,6 +289,12 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
         if (code == REQUEST_STORAGE && pages != null && current > 0) pages[current - 1].show();
-        if (code == 200 && pages != null && current == 7) pages[6].show();
+        if (code == 200 && pages != null && current == 7) {
+            if (results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                pages[6].show();
+            } else {
+                ((BluetoothPage) pages[6]).showPermissionDenied();
+            }
+        }
     }
 }
