@@ -8,112 +8,126 @@ import android.content.IntentFilter;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.StatFs;
+import android.provider.Settings;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-    private LinearLayout cards;
-    private final int navy = Color.rgb(13, 27, 50);
-    private final int blue = Color.rgb(27, 105, 210);
-    private final int ink = Color.rgb(30, 42, 58);
-    private final int muted = Color.rgb(105, 119, 138);
+    private LinearLayout metrics;
+    private final int bg = Color.rgb(7, 11, 19);
+    private final int panel = Color.rgb(17, 25, 39);
+    private final int panel2 = Color.rgb(22, 34, 52);
+    private final int accent = Color.rgb(0, 190, 170);
+    private final int blue = Color.rgb(54, 132, 245);
+    private final int white = Color.rgb(241, 246, 253);
+    private final int muted = Color.rgb(151, 166, 187);
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(navy);
-        getWindow().setNavigationBarColor(navy);
+        getWindow().setStatusBarColor(bg);
+        getWindow().setNavigationBarColor(bg);
+        if (Build.VERSION.SDK_INT >= 21) {
+            getWindow().getDecorView().setSystemUiVisibility(0);
+        }
         buildScreen();
         refresh();
     }
 
     @Override protected void onResume() {
         super.onResume();
-        if (cards != null) refresh();
+        if (metrics != null) refresh();
     }
 
     private void buildScreen() {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
+        scroll.setBackgroundColor(bg);
+
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(20), dp(22), dp(20), dp(28));
-        page.setBackgroundColor(Color.rgb(244, 247, 251));
+        page.setPadding(dp(18), dp(18), dp(18), dp(30));
         scroll.addView(page);
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.VERTICAL);
         header.setPadding(dp(20), dp(22), dp(20), dp(22));
-        header.setBackground(rounded(navy, 22));
-        TextView brand = label("العالمي", 30, Color.WHITE, true);
+        header.setBackground(rounded(panel2, 24));
+        TextView brand = label("العالمي", 31, white, true);
         brand.setGravity(Gravity.RIGHT);
-        TextView subtitle = label("مركز مراقبة حالة الهاتف", 14, Color.rgb(198, 215, 238), false);
-        subtitle.setGravity(Gravity.RIGHT);
+        TextView tagline = label("مركز العناية الذكية بالهاتف", 14, muted, false);
+        tagline.setGravity(Gravity.RIGHT);
+        TextView edition = label("ALALAMY PHONE CARE  •  1.2", 10, accent, true);
+        edition.setGravity(Gravity.RIGHT);
         header.addView(brand);
-        header.addView(subtitle);
+        header.addView(tagline);
+        LinearLayout.LayoutParams ep = matchWrap();
+        ep.topMargin = dp(12);
+        header.addView(edition, ep);
         page.addView(header, matchWrap());
 
-        TextView section = label("حالة الجهاز الآن", 19, ink, true);
-        section.setGravity(Gravity.RIGHT);
-        LinearLayout.LayoutParams sectionParams = matchWrap();
-        sectionParams.topMargin = dp(24);
-        sectionParams.bottomMargin = dp(12);
-        page.addView(section, sectionParams);
+        TextView statusTitle = sectionTitle("نظرة عامة");
+        addTop(page, statusTitle);
+        metrics = new LinearLayout(this);
+        metrics.setOrientation(LinearLayout.VERTICAL);
+        page.addView(metrics, matchWrap());
 
-        cards = new LinearLayout(this);
-        cards.setOrientation(LinearLayout.VERTICAL);
-        page.addView(cards, matchWrap());
+        TextView toolsTitle = sectionTitle("أدوات العناية");
+        addTop(page, toolsTitle);
+        addAction(page, "تنظيف التخزين", "فتح أدوات أندرويد لإدارة المساحة والملفات", "فتح", blue,
+                () -> openSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS, Settings.ACTION_STORAGE_SETTINGS));
+        addAction(page, "إدارة التطبيقات", "مراجعة التطبيقات ومساحتها واستهلاكها", "إدارة", accent,
+                () -> openSettings(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, Settings.ACTION_APPLICATION_SETTINGS));
+        addAction(page, "توفير البطارية", "إعدادات توفير الطاقة واستهلاك البطارية", "فتح", blue,
+                () -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_POWER_USAGE_SUMMARY));
+        addAction(page, "اختبار مكونات الهاتف", "الشاشة واللمس والمستشعرات والكاميرات", "فحص", accent,
+                () -> new TestsPage(this).show());
+        addAction(page, "فحص Wi-Fi", "عرض إعدادات الشبكة والاتصال بشكل آمن", "شبكة", blue,
+                () -> openSettings(Settings.ACTION_WIFI_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS));
 
         Button refresh = new Button(this);
-        refresh.setText("تحديث البيانات");
+        refresh.setText("تحديث حالة الهاتف");
         refresh.setTextColor(Color.WHITE);
         refresh.setAllCaps(false);
-        refresh.setBackground(rounded(blue, 14));
+        refresh.setTextSize(15);
+        refresh.setBackground(rounded(Color.rgb(0, 133, 125), 16));
         refresh.setOnClickListener(v -> refresh());
-        LinearLayout.LayoutParams buttonParams = matchWrap();
-        buttonParams.topMargin = dp(18);
-        page.addView(refresh, buttonParams);
+        LinearLayout.LayoutParams rp = matchWrap();
+        rp.topMargin = dp(16);
+        page.addView(refresh, rp);
 
-        Button diagnostics = new Button(this);
-        diagnostics.setText("اختبارات مكونات الهاتف");
-        diagnostics.setTextColor(Color.WHITE);
-        diagnostics.setAllCaps(false);
-        diagnostics.setBackground(rounded(navy, 14));
-        diagnostics.setOnClickListener(v -> new TestsPage(this).show());
-        LinearLayout.LayoutParams diagnosticsParams = matchWrap();
-        diagnosticsParams.topMargin = dp(10);
-        page.addView(diagnostics, diagnosticsParams);
-
-        TextView footer = label("العالمي • إصدار 1.1.0", 12, muted, false);
+        TextView footer = label("العالمي • أدوات واضحة وآمنة بدون وعود تنظيف وهمية", 11, muted, false);
         footer.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams footerParams = matchWrap();
-        footerParams.topMargin = dp(20);
-        page.addView(footer, footerParams);
+        LinearLayout.LayoutParams fp = matchWrap();
+        fp.topMargin = dp(20);
+        page.addView(footer, fp);
         setContentView(scroll);
     }
 
     private void refresh() {
-        if (cards == null) return;
-        cards.removeAllViews();
+        if (metrics == null) return;
+        metrics.removeAllViews();
 
         Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         int level = battery == null ? -1 : battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
         int scale = battery == null ? 100 : battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
         int percent = (level >= 0 && scale > 0) ? Math.round(level * 100f / scale) : -1;
-        String batteryLevel = percent >= 0 ? percent + "%" : "غير متاح";
-        String batteryState = batteryState(battery);
-        String batteryHealth = batteryHealth(battery);
+        String batteryValue = percent >= 0 ? percent + "%" : "غير متاح";
+        String batteryDetail = batteryState(battery);
         int temp = battery == null ? -1 : battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1);
         String temperature = temp >= 0 ? String.format(Locale.getDefault(), "%.1f °م", temp / 10.0) : "غير متاح";
 
@@ -121,30 +135,119 @@ public class MainActivity extends Activity {
         ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
         if (manager != null) manager.getMemoryInfo(memory);
         String ram = manager == null ? "غير متاح" :
-                String.format(Locale.getDefault(), "%.1f من %.1f GB مستخدم",
+                String.format(Locale.getDefault(), "%.1f / %.1f GB",
                         (memory.totalMem - memory.availMem) / 1073741824.0,
                         memory.totalMem / 1073741824.0);
-        String ramState = manager == null ? "تعذر قراءة الذاكرة" :
-                (memory.lowMemory ? "الذاكرة المتاحة منخفضة" : "الذاكرة المتاحة طبيعية");
+        String ramDetail = manager == null ? "تعذر قراءة الذاكرة" :
+                String.format(Locale.getDefault(), "متاح %.1f GB", memory.availMem / 1073741824.0);
 
-        StatFs storageStats = new StatFs(Environment.getDataDirectory().getPath());
-        long total = storageStats.getTotalBytes();
-        long free = storageStats.getAvailableBytes();
+        StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
+        long total = fs.getTotalBytes();
+        long free = fs.getAvailableBytes();
         long used = Math.max(0, total - free);
-        String storage = String.format(Locale.getDefault(), "%.1f GB مستخدم • %.1f GB متاح",
-                used / 1073741824.0, free / 1073741824.0);
-        String storageDetail = total > 0
-                ? String.format(Locale.getDefault(), "إجمالي %.1f GB • الاستخدام %d%%",
-                    total / 1073741824.0, Math.round(used * 100f / total))
-                : "مساحة التخزين";
+        String storage = String.format(Locale.getDefault(), "%.1f GB مستخدم", used / 1073741824.0);
+        String storageDetail = String.format(Locale.getDefault(), "%.1f GB متاح من %.1f GB",
+                free / 1073741824.0, total / 1073741824.0);
 
-        addCard("البطارية", batteryLevel, batteryState + " • " + batteryHealth);
-        addCard("حرارة البطارية", temperature, "قراءة حساس البطارية في الهاتف");
-        addCard("الذاكرة العشوائية RAM", ram, ramState);
-        addCard("مساحة التخزين", storage, storageDetail);
-        addCard("الاتصال بالإنترنت", networkState(), "حالة اتصال الشبكة الحالية");
-        addCard("معلومات الجهاز", Build.MANUFACTURER + " " + Build.MODEL,
-                "Android " + Build.VERSION.RELEASE + " • API " + Build.VERSION.SDK_INT);
+        addMetricRow("البطارية", batteryValue, batteryDetail, "RAM", ram, ramDetail);
+        addMetricRow("التخزين", storage, storageDetail, "حرارة البطارية", temperature, "قراءة حساس الجهاز");
+        addMetricRow("الاتصال", networkState(), "حالة اتصال الإنترنت", "الجهاز",
+                Build.MANUFACTURER + " " + Build.MODEL, "Android " + Build.VERSION.RELEASE);
+    }
+
+    private void addMetricRow(String t1, String v1, String d1, String t2, String v2, String d2) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(metricCard(t1, v1, d1), new LinearLayout.LayoutParams(0, dp(126), 1));
+        View gap = new View(this);
+        row.addView(gap, new LinearLayout.LayoutParams(dp(10), 1));
+        row.addView(metricCard(t2, v2, d2), new LinearLayout.LayoutParams(0, dp(126), 1));
+        LinearLayout.LayoutParams p = matchWrap();
+        p.bottomMargin = dp(10);
+        metrics.addView(row, p);
+    }
+
+    private View metricCard(String title, String value, String detail) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.RIGHT);
+        card.setPadding(dp(13), dp(13), dp(13), dp(12));
+        card.setBackground(rounded(panel, 18));
+        TextView t = label(title, 12, muted, true);
+        t.setGravity(Gravity.RIGHT);
+        TextView v = label(value, 17, white, true);
+        v.setGravity(Gravity.RIGHT);
+        v.setMaxLines(2);
+        v.setTextSize(value.length() > 19 ? 13 : 17);
+        TextView d = label(detail, 10, accent, false);
+        d.setGravity(Gravity.RIGHT);
+        d.setMaxLines(2);
+        card.addView(t);
+        LinearLayout.LayoutParams vp = matchWrap();
+        vp.topMargin = dp(8);
+        card.addView(v, vp);
+        LinearLayout.LayoutParams dp = matchWrap();
+        dp.topMargin = dp(4);
+        card.addView(d, dp);
+        return card;
+    }
+
+    private void addAction(LinearLayout page, String title, String detail, String action,
+                           int color, Runnable click) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(14), dp(13), dp(14), dp(13));
+        row.setBackground(rounded(panel, 17));
+
+        LinearLayout text = new LinearLayout(this);
+        text.setOrientation(LinearLayout.VERTICAL);
+        TextView name = label(title, 15, white, true);
+        name.setGravity(Gravity.RIGHT);
+        TextView description = label(detail, 11, muted, false);
+        description.setGravity(Gravity.RIGHT);
+        text.addView(name);
+        LinearLayout.LayoutParams desc = matchWrap();
+        desc.topMargin = dp(4);
+        text.addView(description, desc);
+        row.addView(text, new LinearLayout.LayoutParams(0, -2, 1));
+
+        TextView button = label(action, 12, color, true);
+        button.setGravity(Gravity.CENTER);
+        button.setPadding(dp(12), dp(8), dp(12), dp(8));
+        button.setBackground(rounded(panel2, 12));
+        row.addView(button, new LinearLayout.LayoutParams(-2, -2));
+        row.setOnClickListener(v -> click.run());
+        button.setOnClickListener(v -> click.run());
+        LinearLayout.LayoutParams p = matchWrap();
+        p.bottomMargin = dp(9);
+        page.addView(row, p);
+    }
+
+    private TextView sectionTitle(String text) {
+        TextView title = label(text, 18, white, true);
+        title.setGravity(Gravity.RIGHT);
+        return title;
+    }
+
+    private void addTop(LinearLayout parent, View view) {
+        LinearLayout.LayoutParams p = matchWrap();
+        p.topMargin = dp(22);
+        p.bottomMargin = dp(12);
+        parent.addView(view, p);
+    }
+
+    private void openSettings(String primary, String fallback) {
+        try {
+            startActivity(new Intent(primary));
+        } catch (Exception first) {
+            try {
+                startActivity(new Intent(fallback));
+            } catch (Exception second) {
+                Toast.makeText(this, "الإعداد غير متاح على هذا الجهاز", Toast.LENGTH_SHORT).show();
+            }
+        }
     }
 
     private String batteryState(Intent battery) {
@@ -157,19 +260,6 @@ public class MainActivity extends Activity {
         return "حالة الشحن غير معروفة";
     }
 
-    private String batteryHealth(Intent battery) {
-        if (battery == null) return "صحة البطارية غير متاحة";
-        int health = battery.getIntExtra(BatteryManager.EXTRA_HEALTH, -1);
-        switch (health) {
-            case BatteryManager.BATTERY_HEALTH_GOOD: return "حالة البطارية: جيدة";
-            case BatteryManager.BATTERY_HEALTH_OVERHEAT: return "تحذير: حرارة البطارية مرتفعة";
-            case BatteryManager.BATTERY_HEALTH_DEAD: return "تنبيه: البطارية لا تعمل بشكل طبيعي";
-            case BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE: return "تنبيه: جهد البطارية مرتفع";
-            case BatteryManager.BATTERY_HEALTH_COLD: return "تنبيه: درجة حرارة البطارية منخفضة";
-            default: return "صحة البطارية غير محددة من النظام";
-        }
-    }
-
     private String networkState() {
         ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         if (cm == null) return "غير متاح";
@@ -177,34 +267,11 @@ public class MainActivity extends Activity {
         if (network == null) return "غير متصل";
         NetworkCapabilities caps = cm.getNetworkCapabilities(network);
         if (caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
-            return "لا يوجد اتصال بالإنترنت";
-        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return "متصل عبر Wi-Fi";
-        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return "متصل ببيانات الهاتف";
-        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return "متصل عبر Ethernet";
-        return "متصل بالشبكة";
-    }
-
-    private void addCard(String title, String value, String detail) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(18), dp(16), dp(18), dp(16));
-        card.setBackground(rounded(Color.WHITE, 18));
-        TextView titleView = label(title, 14, muted, true);
-        titleView.setGravity(Gravity.RIGHT);
-        TextView valueView = label(value, 18, ink, true);
-        valueView.setGravity(Gravity.RIGHT);
-        TextView detailView = label(detail, 12, muted, false);
-        detailView.setGravity(Gravity.RIGHT);
-        card.addView(titleView);
-        LinearLayout.LayoutParams valueParams = matchWrap();
-        valueParams.topMargin = dp(4);
-        card.addView(valueView, valueParams);
-        LinearLayout.LayoutParams detailParams = matchWrap();
-        detailParams.topMargin = dp(5);
-        card.addView(detailView, detailParams);
-        LinearLayout.LayoutParams cardParams = matchWrap();
-        cardParams.bottomMargin = dp(11);
-        cards.addView(card, cardParams);
+            return "لا يوجد إنترنت";
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return "Wi-Fi";
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return "بيانات الهاتف";
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return "Ethernet";
+        return "متصل";
     }
 
     private TextView label(String value, int size, int color, boolean bold) {
@@ -228,8 +295,7 @@ public class MainActivity extends Activity {
     }
 
     private LinearLayout.LayoutParams matchWrap() {
-        return new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
+        return new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT);
     }
 }
