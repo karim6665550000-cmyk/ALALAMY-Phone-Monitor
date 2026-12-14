@@ -6,6 +6,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.StatFs;
 import android.provider.Settings;
 import android.view.View;
@@ -14,18 +16,28 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.File;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-/** مركز تنظيف آمن: يحلل مساحة التخزين ويمسح ملفات الكاش الخاصة بالتطبيق فقط. */
+/** مركز تنظيف آمن: يفحص ويحذف كاش التطبيق فقط، مع تنفيذ عمليات الملفات في الخلفية. */
 class CleanerPage extends Page {
+    private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private TextView cacheValue;
     private TextView storageValue;
     private TextView ramValue;
+    private TextView scanStatus;
     private ProgressBar storageBar;
+    private android.widget.Button scanButton;
+    private android.widget.Button cleanButton;
+    private boolean visible;
+    private boolean busy;
     private long scannedCacheBytes;
 
     CleanerPage(MainActivity activity) { super(activity); }
 
     @Override void show() {
+        visible = true;
         root.removeAllViews();
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         root.addView(ui.title("مركز التنظيف الذكي"));
@@ -36,7 +48,7 @@ class CleanerPage extends Page {
         storage.setPadding(ui.dp(18), ui.dp(17), ui.dp(18), ui.dp(17));
         storage.setBackground(ui.rounded(Ui.CARD, 18));
         storage.addView(ui.label("مساحة التخزين الداخلية", 14, Ui.MUTED, true));
-        storageValue = ui.label("جارٍ التحليل...", 21, Ui.INK, true);
+        storageValue = ui.label("جارٍ قراءة المساحة...", 21, Ui.INK, true);
         storage.addView(storageValue, ui.spaced(8, 10));
         storageBar = new ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal);
         storageBar.setMax(100);
@@ -47,28 +59,52 @@ class CleanerPage extends Page {
         root.addView(storage, ui.spaced(0, 12));
 
         cacheValue = ui.card(root, "الملفات المؤقتة الخاصة بالعالمي",
-                "جارٍ الفحص...", "يمكن حذف كاش هذا التطبيق فقط. لن يتم حذف صورك أو ملفاتك الشخصية أو بيانات التطبيقات الأخرى.");
-        ramValue = ui.card(root, "ذاكرة RAM", "جارٍ القراءة...", 
+                "بانتظار الفحص...", "يمكن حذف كاش هذا التطبيق فقط. لن يتم حذف صورك أو ملفاتك الشخصية أو بيانات التطبيقات الأخرى.");
+        ramValue = ui.card(root, "ذاكرة RAM", "جارٍ القراءة...",
                 "أندرويد يدير ذاكرة التطبيقات تلقائياً؛ لا يمكن للتطبيق إغلاق تطبيقات أخرى بالقوة.");
 
-        root.addView(ui.button("فحص الملفات المؤقتة", this::scan));
-        root.addView(ui.button("تنظيف كاش تطبيق العالمي", Ui.RED, this::confirmClean));
+        scanButton = ui.button("فحص الملفات المؤقتة", this::scan);
+        root.addView(scanButton);
+        cleanButton = ui.button("تنظيف كاش تطبيق العالمي", Ui.RED, this::confirmClean);
+        root.addView(cleanButton);
+        scanStatus = ui.label("الفحص يتم في الخلفية حتى تظل الواجهة مستجيبة.", 11, Ui.MUTED, false);
+        root.addView(scanStatus, ui.spaced(0, 8));
         root.addView(ui.button("فتح إعدادات تخزين الهاتف", this::openStorageSettings));
 
         ui.card(root, "تنظيف متقدم", "إدارة ملفات التطبيقات الأخرى",
                 "لأسباب أمنية، أندرويد لا يسمح للتطبيق بحذف كاش التطبيقات الأخرى مباشرة. يمكنك مراجعة خيارات التخزين من إعدادات الهاتف.");
-        scan();
+        refreshStorage();
         refreshRam();
+        scan();
+    }
+
+    @Override void hide() {
+        visible = false;
+    }
+
+    private void setBusy(boolean value, String message) {
+        busy = value;
+        if (scanButton != null) scanButton.setEnabled(!value);
+        if (cleanButton != null) cleanButton.setEnabled(!value);
+        if (scanStatus != null) scanStatus.setText(message);
     }
 
     private void scan() {
-        scannedCacheBytes = directorySize(activity.getCacheDir());
-        File external = activity.getExternalCacheDir();
-        if (external != null) scannedCacheBytes += directorySize(external);
-        if (cacheValue != null) {
-            cacheValue.setText(Ui.size(scannedCacheBytes) + " قابلة للمراجعة");
-        }
-        refreshStorage();
+        if (busy || !visible) return;
+        setBusy(true, "جارٍ فحص الملفات المؤقتة في الخلفية...");
+        WORKER.execute(() -> {
+            long bytes = directorySize(activity.getCacheDir());
+            File external = activity.getExternalCacheDir();
+            if (external != null) bytes += directorySize(external);
+            final long result = bytes;
+            mainHandler.post(() -> {
+                if (!visible) return;
+                scannedCacheBytes = result;
+                if (cacheValue != null) cacheValue.setText(Ui.size(result) + " قابلة للمراجعة");
+                setBusy(false, result > 0 ? "اكتمل الفحص. راجع الحجم قبل التنظيف." : "لا توجد ملفات كاش قابلة للتنظيف حالياً.");
+                refreshStorage();
+            });
+        });
     }
 
     private void refreshStorage() {
@@ -101,30 +137,58 @@ class CleanerPage extends Page {
     }
 
     private void confirmClean() {
-        scan();
-        if (scannedCacheBytes <= 0) {
-            Toast.makeText(activity, "لا توجد ملفات مؤقتة قابلة للحذف داخل تطبيق العالمي.", Toast.LENGTH_LONG).show();
-            return;
-        }
-        new AlertDialog.Builder(activity)
-                .setTitle("تأكيد التنظيف")
-                .setMessage("سيتم حذف " + Ui.size(scannedCacheBytes)
-                        + " من ملفات الكاش الخاصة بتطبيق العالمي فقط. لن تُحذف بيانات التطبيقات الأخرى أو الصور أو المستندات. هل تريد المتابعة؟")
-                .setPositiveButton("تنظيف الآن", (dialog, which) -> cleanOwnCache())
-                .setNegativeButton("إلغاء", (dialog, which) -> dialog.dismiss())
-                .show();
+        if (busy || !visible) return;
+        setBusy(true, "جارٍ تحديث حجم الكاش قبل عرض التأكيد...");
+        WORKER.execute(() -> {
+            long bytes = directorySize(activity.getCacheDir());
+            File external = activity.getExternalCacheDir();
+            if (external != null) bytes += directorySize(external);
+            final long measured = bytes;
+            mainHandler.post(() -> {
+                if (!visible) return;
+                scannedCacheBytes = measured;
+                if (cacheValue != null) cacheValue.setText(Ui.size(measured) + " قابلة للمراجعة");
+                setBusy(false, "تم تحديث الفحص.");
+                if (measured <= 0) {
+                    Toast.makeText(activity, "لا توجد ملفات مؤقتة قابلة للحذف داخل تطبيق العالمي.", Toast.LENGTH_LONG).show();
+                    return;
+                }
+                new AlertDialog.Builder(activity)
+                        .setTitle("تأكيد التنظيف")
+                        .setMessage("سيتم حذف " + Ui.size(measured)
+                                + " من ملفات الكاش الخاصة بتطبيق العالمي فقط. لن تُحذف بيانات التطبيقات الأخرى أو الصور أو المستندات. هل تريد المتابعة؟")
+                        .setPositiveButton("تنظيف الآن", (dialog, which) -> cleanOwnCache())
+                        .setNegativeButton("إلغاء", (dialog, which) -> dialog.dismiss())
+                        .show();
+            });
+        });
     }
 
     private void cleanOwnCache() {
-        long before = scannedCacheBytes;
-        boolean ok = deleteChildren(activity.getCacheDir());
-        File external = activity.getExternalCacheDir();
-        if (external != null) ok = deleteChildren(external) && ok;
-        scan();
-        Toast.makeText(activity, ok
-                ? "اكتمل تنظيف كاش العالمي. المساحة التي كانت قابلة للتنظيف: " + Ui.size(before)
-                : "تم التنظيف جزئياً؛ بعض الملفات ما زالت قيد الاستخدام.",
-                Toast.LENGTH_LONG).show();
+        if (busy || !visible) return;
+        final long before = scannedCacheBytes;
+        setBusy(true, "جارٍ تنظيف كاش التطبيق في الخلفية...");
+        WORKER.execute(() -> {
+            boolean ok = deleteChildren(activity.getCacheDir());
+            File external = activity.getExternalCacheDir();
+            if (external != null) ok = deleteChildren(external) && ok;
+            final boolean success = ok;
+            long remaining = directorySize(activity.getCacheDir());
+            File extAfter = activity.getExternalCacheDir();
+            if (extAfter != null) remaining += directorySize(extAfter);
+            final long left = remaining;
+            mainHandler.post(() -> {
+                if (!visible) return;
+                scannedCacheBytes = left;
+                if (cacheValue != null) cacheValue.setText(Ui.size(left) + " متبقية");
+                setBusy(false, success ? "اكتمل التنظيف." : "اكتمل التنظيف جزئياً؛ بعض الملفات قيد الاستخدام.");
+                refreshStorage();
+                Toast.makeText(activity, success
+                        ? "اكتمل تنظيف كاش العالمي. الحجم الذي فُحص قبل التنظيف: " + Ui.size(before)
+                        : "تم التنظيف جزئياً؛ بعض الملفات ما زالت قيد الاستخدام.",
+                        Toast.LENGTH_LONG).show();
+            });
+        });
     }
 
     private static long directorySize(File file) {
@@ -133,7 +197,10 @@ class CleanerPage extends Page {
         File[] children = file.listFiles();
         if (children == null) return 0;
         long total = 0;
-        for (File child : children) total += directorySize(child);
+        for (File child : children) {
+            long size = directorySize(child);
+            total = size > Long.MAX_VALUE - total ? Long.MAX_VALUE : total + size;
+        }
         return total;
     }
 
