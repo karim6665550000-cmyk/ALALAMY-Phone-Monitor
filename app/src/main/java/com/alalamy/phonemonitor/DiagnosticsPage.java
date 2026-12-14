@@ -128,6 +128,7 @@ class DiagnosticsPage extends Page {
         text.append("الجهاز: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n");
         text.append("Android: ").append(Build.VERSION.RELEASE).append(" (API ").append(Build.VERSION.SDK_INT).append(")\n");
         text.append("تصحيح الأمان: ").append(securityPatch()).append("\n");
+        text.append("إصدار تطبيق العالمي: ").append(appVersion()).append("\n");
         text.append("المعالج: ").append(join(Build.SUPPORTED_ABIS)).append("\n");
         text.append("عدد الأنوية المتاحة: ").append(Runtime.getRuntime().availableProcessors()).append("\n");
         text.append("الشاشة: ").append(displayInfo()).append("\n");
