@@ -381,6 +381,7 @@ public class FileTransferPage {
             if (info != null && info.groupFormed && info.isGroupOwner) {
                 setStatus("اتصال Wi-Fi Direct موجود بالفعل؛ إعادة استخدامه للاستقبال.");
                 startTcpServer();
+                showReceiverQrWhenReady();
             } else if (info != null && info.groupFormed) {
                 setStatus("الهاتف متصل بمجموعة Wi-Fi Direct كجهاز مرسل؛ استخدم الهاتف الآخر للاستقبال.");
             } else {
@@ -393,14 +394,16 @@ public class FileTransferPage {
         if (closed || wifiManager == null || wifiChannel == null) return;
         wifiManager.createGroup(wifiChannel, new WifiP2pManager.ActionListener() {
             @Override public void onSuccess() {
-                setStatus("الهاتف جاهز للاستقبال عبر Wi-Fi Direct. ابحث عنه من الهاتف الآخر.");
+                setStatus("الهاتف جاهز للاستقبال عبر Wi-Fi Direct. جارٍ تجهيز رمز QR…");
                 startTcpServer();
+                showReceiverQrWhenReady();
             }
             @Override public void onFailure(int reason) {
                 wifiManager.requestConnectionInfo(wifiChannel, info -> {
                     if (info != null && info.groupFormed && info.isGroupOwner) {
-                        setStatus("الهاتف جاهز للاستقبال عبر Wi-Fi Direct.");
+                        setStatus("الهاتف جاهز للاستقبال عبر Wi-Fi Direct. جارٍ تجهيز رمز QR…");
                         startTcpServer();
+                        showReceiverQrWhenReady();
                         return;
                     }
                     if (reason == 2 && retry == 0) {
