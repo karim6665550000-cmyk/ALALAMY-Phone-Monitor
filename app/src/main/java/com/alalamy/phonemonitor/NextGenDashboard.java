@@ -46,7 +46,7 @@ final class NextGenDashboard {
         TextView title=text("كل أدوات هاتفك.
 بتجربة جديدة تمامًا.",24,white,true); LinearLayout.LayoutParams tp=match();tp.topMargin=dp(9);hero.addView(title,tp);
         TextView desc=text("أدوات مستقلة للفحص والتنظيف والاتصال ونقل الملفات، مع توضيح حالة كل عملية.",12,Color.rgb(188,208,226),false);
-        LinearLayout.LayoutParams dp=match();dp.topMargin=dp(8);hero.addView(desc,dp);
+        LinearLayout.LayoutParams descParams=match();descParams.topMargin=dp(8);hero.addView(desc,descParams);
         TextView status=text("●  النظام جاهز لبدء الفحص",11,cyan,true); LinearLayout.LayoutParams st=match();st.topMargin=dp(15);hero.addView(status,st);
 
         LinearLayout heading=new LinearLayout(a); heading.setGravity(Gravity.CENTER_VERTICAL);
@@ -85,7 +85,7 @@ final class NextGenDashboard {
         card.setOnClickListener(v->a.openNextGenTool(key));
         NextGenIconView icon=new NextGenIconView(a,key,tint);LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(49),dp(49));card.addView(icon,ip);
         TextView n=text(title,14,white,true);n.setGravity(Gravity.CENTER);LinearLayout.LayoutParams np=match();np.topMargin=dp(10);card.addView(n,np);
-        TextView d=text(detail,10,muted,false);d.setGravity(Gravity.CENTER);d.setMaxLines(2);LinearLayout.LayoutParams dp=match();dp.topMargin=dp(5);card.addView(d,dp);
+        TextView d=text(detail,10,muted,false);d.setGravity(Gravity.CENTER);d.setMaxLines(2);LinearLayout.LayoutParams detailParams=match();detailParams.topMargin=dp(5);card.addView(d,detailParams);
         cards.add(card);
         if(cards.size()%2==1){LinearLayout row=new LinearLayout(a);row.setGravity(Gravity.CENTER_VERTICAL);row.addView(card,new LinearLayout.LayoutParams(0,dp(154),1));View gap=new View(a);row.addView(gap,new LinearLayout.LayoutParams(dp(10),1));grid.addView(row,match());}
         else {LinearLayout row=(LinearLayout)grid.getChildAt(grid.getChildCount()-1);row.addView(card,new LinearLayout.LayoutParams(0,dp(154),1));}
