@@ -229,7 +229,7 @@ public class FileTransferPage {
         back.setOnClickListener(v -> showLanding());
         pageContent.addView(back);
         addText(pageContent, "نقل الملفات", 25, Color.WHITE, true);
-        addText(pageContent, "اتصل بالهاتف الآخر أولاً، ثم اختر الملفات للإرسال.", 13, 0xff9aaabe, false);
+        addText(pageContent, "يبقى الاتصال مفتوحًا بين عمليات النقل حتى تضغط «قطع الاتصال».", 13, 0xff9aaabe, false);
         status = addText(pageContent, "الحالة: غير متصل", 14, 0xff00d6c0, true);
         progressText = addText(pageContent, "جاهز للاتصال", 12, 0xff9aaabe, false);
         addText(pageContent, "الاتصال بالأجهزة", 17, Color.WHITE, true);
@@ -245,7 +245,7 @@ public class FileTransferPage {
         addButton(pageContent, "إرسال جهات الاتصال", () -> startSendFlow("contacts"));
         addButton(pageContent, "إرسال المستندات والملفات", () -> startSendFlow("documents"));
         addButton(pageContent, "إرسال أي نوع من الملفات", () -> startSendFlow("all"));
-        addButton(pageContent, "قطع الاتصال", () -> disconnect());
+        addButton(pageContent, "قطع الاتصال يدويًا", () -> disconnect());
         addText(pageContent, "النقل يتم مباشرة بين الجهازين. الملفات المستلمة لا تُفتح تلقائيًا، ويمكنك اختيار مكان حفظها.", 12, 0xff9aaabe, false);
         refreshDevices();
     }
@@ -871,15 +871,11 @@ public class FileTransferPage {
                 receiveDecision.await();
             }
         } catch (Exception e) {
-            if (!closed) setStatus("انتهى الاستقبال أو انقطع الاتصال: " + e.getMessage());
-        } finally {
-            // Close and clear the completed connection; never leave a stale socket
-            // that blocks the next connect attempt.
-            try { if (activeSocket != null) activeSocket.close(); } catch (Exception ignored) { }
-            activeSocket = null;
-            try { if (activeBluetoothSocket != null) activeBluetoothSocket.close(); } catch (Exception ignored) { }
-            activeBluetoothSocket = null;
+            if (!closed) setStatus("انتهى الاستقبال أو أغلق الطرف الآخر الاتصال: " + e.getMessage());
         }
+        // Do not close either transport here. A completed file is not a completed
+        // session: keep the stream waiting for the next file until the user taps
+        // "قطع الاتصال" or the remote device actually closes its socket.
     }
 
     private void askSaveReceived() {
