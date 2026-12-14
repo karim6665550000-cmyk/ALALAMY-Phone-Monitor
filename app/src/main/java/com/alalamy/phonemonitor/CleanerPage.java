@@ -146,6 +146,13 @@ final class CleanerPage {
         button.setText(title);
         button.setTextColor(white);
         button.setAllCaps(false);
+        button.setTextSize(14);
+        button.setPadding(dp(12), dp(12), dp(12), dp(12));
+        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+        shape.setColor(Color.rgb(22, 34, 52));
+        shape.setCornerRadius(dp(14));
+        shape.setStroke(dp(1), Color.rgb(42, 62, 86));
+        button.setBackground(shape);
         button.setOnClickListener(v -> action.run());
         LinearLayout.LayoutParams p = params();
         p.topMargin = dp(9);
