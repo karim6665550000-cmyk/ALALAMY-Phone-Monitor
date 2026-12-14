@@ -36,7 +36,9 @@ import java.io.IOException;
 import android.net.Uri;
 import android.provider.OpenableColumns;
 
-public class MainActivity extends Activity {\n    private Uri pendingIncomingFile;\n    private static final int SAVE_INCOMING_FILE = 7102;
+public class MainActivity extends Activity {
+    private Uri pendingIncomingFile;
+    private static final int SAVE_INCOMING_FILE = 7102;
     private final int bg = Color.rgb(7, 11, 19);
     private final int panel = Color.rgb(17, 25, 39);
     private final int panel2 = Color.rgb(22, 34, 52);
