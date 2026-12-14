@@ -623,20 +623,28 @@ public class FileTransferPage {
 
     private void saveReceived(Uri destination) {
         if (receivedTemp == null) return;
-        try (InputStream in = new FileInputStream(receivedTemp);
-             OutputStream out = activity.getContentResolver().openOutputStream(destination, "w")) {
-            if (out == null) throw new java.io.IOException("تعذر فتح مكان الحفظ");
-            byte[] buffer=new byte[32768]; int count;
-            while ((count=in.read(buffer))!=-1) out.write(buffer,0,count);
-            receivedTemp.delete(); receivedTemp=null;
-            setStatus("تم حفظ الملف بنجاح");
+        final File source = receivedTemp;
+        new Thread(() -> {
+            String error = null;
+            try (InputStream in = new FileInputStream(source);
+                 OutputStream out = activity.getContentResolver().openOutputStream(destination, "w")) {
+                if (out == null) throw new java.io.IOException("تعذر فتح مكان الحفظ");
+                byte[] buffer = new byte[262144];
+                int count;
+                while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                out.flush();
+            } catch (Exception e) {
+                error = e.getMessage() == null ? "خطأ غير معروف" : e.getMessage();
+            } finally {
+                source.delete();
+                if (receivedTemp == source) receivedTemp = null;
+            }
+            final String resultError = error;
+            main.post(() -> setStatus(resultError == null
+                    ? "تم حفظ الملف بنجاح"
+                    : "تعذر حفظ الملف: " + resultError));
             if (receiveDecision != null) receiveDecision.countDown();
-        } catch (Exception e) {
-            setStatus("تعذر حفظ الملف: " + e.getMessage());
-            if (receivedTemp != null) receivedTemp.delete();
-            receivedTemp = null;
-            if (receiveDecision != null) receiveDecision.countDown();
-        }
+        }, "alalamy-save-received").start();
     }
 
     private void configureSocket(Socket socket) {
