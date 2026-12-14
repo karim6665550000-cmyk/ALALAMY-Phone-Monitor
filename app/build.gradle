@@ -5,11 +5,11 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.alalamy.phonemonitor'
+        applicationId 'com.alalamy.nextgen'
         minSdk 23
         targetSdk 35
-        versionCode 19
-        versionName '1.13.0'
+        versionCode 1
+        versionName '2.0.0'
     }
 
     buildTypes {
