@@ -22,7 +22,7 @@ import java.util.List;
 public final class FileManagerPage {
     private static final int PICK_FOLDER=7411, PICK_FILE=7412;
     private final Activity a;
-    private Uri folder;
+    private Uri folder;\n    private final List<String> pathStack = new ArrayList<>();
     private LinearLayout listing;
     private TextView status;
     private AlertDialog dialog;
@@ -33,6 +33,7 @@ public final class FileManagerPage {
         status=text("لم يتم اختيار مجلد بعد",12,0xff00cdbf);LinearLayout.LayoutParams sp=match();sp.topMargin=dp(10);root.addView(status,sp);
         Button folderBtn=button("اختيار مجلد واستعراض محتوياته");root.addView(folderBtn,buttonParams());folderBtn.setOnClickListener(v->pickFolder());
         Button fileBtn=button("اختيار ملف وعرض تفاصيله");root.addView(fileBtn,buttonParams());fileBtn.setOnClickListener(v->pickFile());
+        Button back=button("رجوع للمجلد السابق");root.addView(back,buttonParams());back.setOnClickListener(v->{if(pathStack.size()>1){pathStack.remove(pathStack.size()-1);loadFolder();}});
         Button refresh=button("تحديث قائمة الملفات");root.addView(refresh,buttonParams());refresh.setOnClickListener(v->loadFolder());
         ScrollView sc=new ScrollView(a);listing=new LinearLayout(a);listing.setOrientation(1);sc.addView(listing);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,0,1);lp.topMargin=dp(12);root.addView(sc,lp);
         dialog=new AlertDialog.Builder(a).setTitle("إدارة الملفات").setView(root).setNegativeButton("إغلاق",null).create();dialog.show();
@@ -43,7 +44,7 @@ public final class FileManagerPage {
     public void onActivityResult(int request,int result,Intent data){
         if(result!=Activity.RESULT_OK||data==null||data.getData()==null)return;
         Uri uri=data.getData();
-        if(request==PICK_FOLDER){folder=uri;try{a.getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}catch(Exception ignored){}loadFolder();}
+        if(request==PICK_FOLDER){folder=uri;pathStack.clear();try{pathStack.add(DocumentsContract.getTreeDocumentId(uri));a.getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);}catch(Exception ignored){}loadFolder();}
         else if(request==PICK_FILE)showFile(uri);
     }
     private void loadFolder(){
@@ -57,17 +58,17 @@ public final class FileManagerPage {
             try(Cursor c=a.getContentResolver().query(children,projection,null,null,DocumentsContract.Document.COLUMN_DISPLAY_NAME+" ASC")){
                 if(c!=null)while(c.moveToNext()){
                     String id=c.getString(0),name=c.getString(1),mime=c.getString(2);long size=c.isNull(3)?-1:c.getLong(3);
-                    Uri item=DocumentsContract.buildDocumentUriUsingTree(folder,id);addItem(name,mime,size,item);count++;
+                    Uri item=DocumentsContract.buildDocumentUriUsingTree(folder,id);addItem(name,mime,size,item,id);count++;
                 }
             }
             status.setText("عدد العناصر المعروضة: "+count+" • اضغط على ملف لعرضه");
             if(count==0)addText("المجلد فارغ أو لا يسمح مزود الملفات بعرض محتوياته.");
         }catch(Exception e){status.setText("تعذر استعراض هذا المجلد. جرّب اختيار مجلد آخر.");}
     }
-    private void addItem(String name,String mime,long size,Uri uri){
+    private void addItem(String name,String mime,long size,Uri uri,String documentId){
         TextView row=text((mime!=null&&mime.startsWith("vnd.android.document/directory")?"📁  ":"📄  ")+name+"\n"+(size>=0?format(size):"الحجم غير متاح"),13,0xfff1f6fd);
         row.setPadding(dp(12),dp(12),dp(12),dp(12));row.setBackground(panel());LinearLayout.LayoutParams p=match();p.bottomMargin=dp(7);listing.addView(row,p);
-        row.setOnClickListener(v->{if(mime!=null&&mime.startsWith("vnd.android.document/directory")){status.setText("هذا المجلد الفرعي: "+name+" • اختره من مستعرض المجلدات لفتحه.");}else showFile(uri);});
+        row.setOnClickListener(v->{if(mime!=null&&mime.startsWith("vnd.android.document/directory")){pathStack.add(documentId);loadFolder();}else showFile(uri);});
     }
     private void showFile(Uri uri){
         String name="ملف",type=a.getContentResolver().getType(uri),size="غير متاح";
