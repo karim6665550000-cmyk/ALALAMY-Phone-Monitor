@@ -79,6 +79,7 @@ public class FileTransferPage {
     private volatile CountDownLatch receiveDecision;
     private volatile long lastProgressAt;
     private int pendingPermissionAction = 0;
+    private String pendingSendCategory;
 
     public FileTransferPage(Activity activity) { this.activity = activity; }
 
@@ -231,19 +232,18 @@ public class FileTransferPage {
         status = addText(pageContent, "الحالة: غير متصل", 14, 0xff00d6c0, true);
         progressText = addText(pageContent, "جاهز للاتصال", 12, 0xff9aaabe, false);
         addText(pageContent, "الاتصال بالأجهزة", 17, Color.WHITE, true);
-        addButton(pageContent, "بحث عن أجهزة Wi-Fi Direct", () -> startWifiDiscovery());
-        addButton(pageContent, "بحث عن أجهزة Bluetooth", () -> startBluetoothDiscovery());
-        addButton(pageContent, "ابدأ استقبال عبر Bluetooth", () -> startBluetoothServer());
+        addButton(pageContent, "بحث عن الأجهزة للإرسال", () -> startCombinedDiscovery());
+        addButton(pageContent, "استقبال عبر Bluetooth", () -> startBluetoothServer());
         addButton(pageContent, "استقبال عبر Wi-Fi Direct", () -> startWifiServerIfOwner());
         addText(pageContent, "الأجهزة القريبة", 17, Color.WHITE, true);
         deviceList = new LinearLayout(activity);
         deviceList.setOrientation(LinearLayout.VERTICAL);
         pageContent.addView(deviceList);
         addText(pageContent, "إرسال البيانات", 17, Color.WHITE, true);
-        addButton(pageContent, "نسخ الصور والفيديو والصوت", () -> chooseFiles("media"));
-        addButton(pageContent, "نسخ جهات الاتصال", () -> exportContacts());
-        addButton(pageContent, "نسخ المستندات والملفات", () -> chooseFiles("documents"));
-        addButton(pageContent, "اختيار كل أنواع الملفات", () -> chooseFiles("all"));
+        addButton(pageContent, "إرسال الصور والفيديو والصوت", () -> startSendFlow("media"));
+        addButton(pageContent, "إرسال جهات الاتصال", () -> startSendFlow("contacts"));
+        addButton(pageContent, "إرسال المستندات والملفات", () -> startSendFlow("documents"));
+        addButton(pageContent, "إرسال أي نوع من الملفات", () -> startSendFlow("all"));
         addButton(pageContent, "قطع الاتصال", () -> disconnect());
         addText(pageContent, "النقل يتم مباشرة بين الجهازين. الملفات المستلمة لا تُفتح تلقائيًا، ويمكنك اختيار مكان حفظها.", 12, 0xff9aaabe, false);
         refreshDevices();
@@ -285,6 +285,37 @@ public class FileTransferPage {
         return true;
     }
 
+    private void startSendFlow(String category) {
+        if (activeSocket != null || activeBluetoothSocket != null) {
+            openPendingSend(category);
+            return;
+        }
+        pendingSendCategory = category;
+        startCombinedDiscovery();
+    }
+
+    private void startCombinedDiscovery() {
+        if (!hasWifiPermission()) {
+            String permission = Build.VERSION.SDK_INT >= 33 ? Manifest.permission.NEARBY_WIFI_DEVICES : Manifest.permission.ACCESS_FINE_LOCATION;
+            pendingPermissionAction = 5;
+            activity.requestPermissions(new String[]{permission}, 7110);
+            setStatus("اسمح بصلاحية الأجهزة القريبة لبدء البحث عن الهواتف");
+            return;
+        }
+        setStatus("جارٍ البحث عن الهواتف القريبة عبر Wi-Fi Direct وBluetooth…");
+        startWifiDiscovery();
+        startBluetoothDiscovery();
+    }
+
+    private void openPendingSend(String category) {
+        if (category == null) return;
+        pendingSendCategory = null;
+        main.post(() -> {
+            if ("contacts".equals(category)) exportContacts();
+            else chooseFiles(category);
+        });
+    }
+
     private void startWifiDiscovery() {
         if (wifiManager == null) { setupWifiDirect(); if (wifiManager == null) return; }
         if (!hasWifiPermission()) {
@@ -315,10 +346,29 @@ public class FileTransferPage {
     }
 
     private void startWifiServerIfOwner() {
-        if (wifiManager == null || !hasWifiPermission()) { startWifiDiscovery(); return; }
-        wifiManager.requestConnectionInfo(wifiChannel, info -> {
-            if (info != null && info.groupFormed && info.isGroupOwner) startTcpServer();
-            else setStatus("ابدأ البحث ثم اتصل بجهاز. أحد الهاتفين سيصبح مستضيف الاتصال تلقائيًا.");
+        if (wifiManager == null) { setupWifiDirect(); }
+        if (wifiManager == null) { setStatus("Wi-Fi Direct غير مدعوم على هذا الهاتف"); return; }
+        if (!hasWifiPermission()) {
+            String permission = Build.VERSION.SDK_INT >= 33 ? Manifest.permission.NEARBY_WIFI_DEVICES : Manifest.permission.ACCESS_FINE_LOCATION;
+            pendingPermissionAction = 6;
+            activity.requestPermissions(new String[]{permission}, 7110);
+            setStatus("اسمح بصلاحية الأجهزة القريبة لتشغيل الاستقبال");
+            return;
+        }
+        setStatus("جارٍ تجهيز استقبال Wi-Fi Direct…");
+        wifiManager.createGroup(wifiChannel, new WifiP2pManager.ActionListener() {
+            @Override public void onSuccess() {
+                setStatus("الهاتف جاهز للاستقبال عبر Wi-Fi Direct. ابحث عنه من الهاتف الآخر.");
+                startTcpServer();
+            }
+            @Override public void onFailure(int reason) {
+                wifiManager.requestConnectionInfo(wifiChannel, info -> {
+                    if (info != null && info.groupFormed && info.isGroupOwner) {
+                        setStatus("الهاتف جاهز للاستقبال عبر Wi-Fi Direct.");
+                        startTcpServer();
+                    } else setStatus("تعذر تشغيل استقبال Wi-Fi Direct (رمز " + reason + "). جرّب Bluetooth أو افصل اتصال Wi-Fi Direct قديم.");
+                });
+            }
         });
     }
 
@@ -332,6 +382,7 @@ public class FileTransferPage {
                     Socket socket = server.accept();
                     configureSocket(socket);
                     activeSocket = socket;
+                    openPendingSend(pendingSendCategory);
                     receiveFrom(socket.getInputStream());
                 }
             } catch (Exception e) { if (!closed) setStatus("تعذر استقبال Wi-Fi Direct: " + e.getMessage()); }
@@ -347,6 +398,7 @@ public class FileTransferPage {
                 configureSocket(socket);
                 activeSocket = socket;
                 setStatus("تم الاتصال عبر Wi-Fi Direct");
+                openPendingSend(pendingSendCategory);
                 receiveFrom(socket.getInputStream());
             } catch (Exception e) { setStatus("تعذر فتح قناة Wi-Fi Direct؛ جرّب استقبال Wi-Fi على الهاتف الآخر."); }
         }, "alalamy-wifi-client").start();
@@ -443,6 +495,7 @@ public class FileTransferPage {
                 BluetoothSocket socket = server.accept();
                 activeBluetoothSocket = socket;
                 setStatus("تم الاتصال عبر Bluetooth");
+                openPendingSend(pendingSendCategory);
                 receiveFrom(socket.getInputStream());
             } catch (Exception e) { if (!closed) setStatus("تعذر استقبال Bluetooth: " + e.getMessage()); }
         }, "alalamy-bt-server").start();
@@ -456,6 +509,7 @@ public class FileTransferPage {
                 socket.connect();
                 activeBluetoothSocket = socket;
                 setStatus("متصل عبر Bluetooth مع " + safeName(device));
+                openPendingSend(pendingSendCategory);
                 receiveFrom(socket.getInputStream());
             } catch (Exception e) { setStatus("تعذر الاتصال. تأكد من تشغيل الاستقبال على الهاتف الآخر واقتران الجهازين."); }
         }, "alalamy-bt-client").start();
@@ -502,8 +556,14 @@ public class FileTransferPage {
     }
 
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (requestCode == ENABLE_BT && resultCode == Activity.RESULT_OK) {
-            setStatus("Bluetooth مفعّل. ابدأ البحث أو الاستقبال.");
+        if (requestCode == ENABLE_BT) {
+            if (resultCode == Activity.RESULT_OK) {
+                setStatus("Bluetooth مفعّل. جارٍ استكمال البحث عن الأجهزة…");
+                if (pendingSendCategory != null) startBluetoothDiscovery();
+                else setStatus("Bluetooth مفعّل. يمكنك بدء البحث أو استقبال الملفات.");
+            } else {
+                setStatus("لم يتم تفعيل Bluetooth؛ البحث عبر Bluetooth متوقف.");
+            }
             return;
         }
         if (requestCode == PICK_SAVE) {
@@ -532,6 +592,8 @@ public class FileTransferPage {
         else if (action == 2) startBluetoothDiscovery();
         else if (action == 3) startBluetoothServer();
         else if (action == 4) exportContacts();
+        else if (action == 5) startCombinedDiscovery();
+        else if (action == 6) startWifiServerIfOwner();
     }
     private void exportContacts() {
         if (activeSocket == null && activeBluetoothSocket == null) {
