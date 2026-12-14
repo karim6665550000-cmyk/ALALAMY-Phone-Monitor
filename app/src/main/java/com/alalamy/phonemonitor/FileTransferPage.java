@@ -67,6 +67,8 @@ public class FileTransferPage {
     private final Activity activity;
     private final Handler main = new Handler(Looper.getMainLooper());
     private Dialog dialog;
+    private Dialog qrDialog;
+    private com.journeyapps.barcodescanner.DecoratedBarcodeView qrScannerView;
     private TextView status, devicesText, progressText;
     private LinearLayout deviceList;
     private WifiP2pManager wifiManager;
@@ -451,18 +453,63 @@ public class FileTransferPage {
             return;
         }
         try {
-            com.google.zxing.integration.android.IntentIntegrator integrator =
-                    new com.google.zxing.integration.android.IntentIntegrator(activity);
-            integrator.setDesiredBarcodeFormats(com.google.zxing.integration.android.IntentIntegrator.QR_CODE);
-            integrator.setPrompt("وجّه الكاميرا إلى رمز الاستقبال في الهاتف الآخر");
-            integrator.setBeepEnabled(false);
-            integrator.setOrientationLocked(true);
-            integrator.setCaptureActivity(AlalamyQrCaptureActivity.class);
-            integrator.initiateScan();
+            // Run ZXing's view directly inside this app instead of launching a
+            // separate CaptureActivity through IntentIntegrator.
+            if (qrDialog != null && qrDialog.isShowing()) {
+                qrDialog.dismiss();
+            }
+            LinearLayout root = new LinearLayout(activity);
+            root.setOrientation(LinearLayout.VERTICAL);
+            root.setPadding(dp(14), dp(14), dp(14), dp(14));
+            root.setBackgroundColor(0xff101722);
+
+            TextView title = label("امسح رمز QR الخاص بهاتف الاستقبال", 18, Color.WHITE, true);
+            title.setGravity(Gravity.CENTER);
+            root.addView(title, new LinearLayout.LayoutParams(-1, dp(54)));
+
+            qrScannerView = new com.journeyapps.barcodescanner.DecoratedBarcodeView(activity);
+            qrScannerView.setStatusText("وجّه الكاميرا إلى رمز الاستقبال");
+            root.addView(qrScannerView, new LinearLayout.LayoutParams(-1, 0, 1));
+
+            TextView cancel = label("إلغاء المسح", 15, 0xff00d6c0, true);
+            cancel.setGravity(Gravity.CENTER);
+            cancel.setPadding(0, dp(12), 0, dp(12));
+            root.addView(cancel, new LinearLayout.LayoutParams(-1, dp(52)));
+
+            qrDialog = new Dialog(activity);
+            qrDialog.setContentView(root);
+            qrDialog.setCancelable(true);
+            qrDialog.setOnDismissListener(d -> {
+                if (qrScannerView != null) {
+                    try { qrScannerView.pause(); } catch (Exception ignored) { }
+                    qrScannerView = null;
+                }
+            });
+            cancel.setOnClickListener(v -> qrDialog.dismiss());
+            qrDialog.show();
+            if (qrDialog.getWindow() != null) {
+                qrDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+                qrDialog.getWindow().setLayout(-1,
+                        (int)(activity.getResources().getDisplayMetrics().heightPixels * 0.78f));
+            }
+            qrScannerView.resume();
+            qrScannerView.decodeSingle(new com.journeyapps.barcodescanner.BarcodeCallback() {
+                @Override public void barcodeResult(com.journeyapps.barcodescanner.BarcodeResult result) {
+                    if (result == null || result.getText() == null) return;
+                    final String contents = result.getText();
+                    main.post(() -> {
+                        if (qrDialog != null && qrDialog.isShowing()) qrDialog.dismiss();
+                        handleScannedQr(contents);
+                    });
+                }
+                @Override public void possibleResultPoints(java.util.List<com.google.zxing.ResultPoint> points) { }
+            });
+            setStatus("قارئ QR مفتوح داخل التطبيق؛ وجّه الكاميرا إلى رمز الاستقبال.");
         } catch (Exception e) {
-            setStatus("لم يتم فتح قارئ QR. تأكد من السماح بالكاميرا ثم أعد المحاولة: "
+            android.util.Log.e("ALALAMY_QR", "Unable to initialize embedded QR scanner", e);
+            setStatus("تعذر تشغيل قارئ QR داخل التطبيق: "
                     + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
-            android.util.Log.e("ALALAMY_QR", "Unable to launch QR scanner", e);
+            if (qrDialog != null && qrDialog.isShowing()) qrDialog.dismiss();
         }
     }
 
