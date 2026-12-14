@@ -77,95 +77,121 @@ public class MainActivity extends Activity {
     private void buildScreen() {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
-        scroll.setBackgroundColor(bg);
+        scroll.setBackgroundColor(Color.WHITE);
 
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
         page.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        page.setPadding(dp(18), dp(18), dp(18), dp(30));
+        page.setBackgroundColor(Color.WHITE);
         scroll.addView(page);
-        if (Build.VERSION.SDK_INT >= 30) {
-            scroll.setOnApplyWindowInsetsListener((view, insets) -> {
-                android.graphics.Insets bars = insets.getInsets(
-                        android.view.WindowInsets.Type.systemBars());
-                page.setPadding(dp(18) + bars.left, dp(18) + bars.top,
-                        dp(18) + bars.right, dp(30) + bars.bottom);
-                return insets;
-            });
-        }
+
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        hero.setPadding(dp(22), dp(28), dp(22), dp(42));
+        GradientDrawable heroBg = new GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Color.rgb(0, 133, 245), Color.rgb(0, 105, 220)});
+        heroBg.setCornerRadii(new float[]{0,0,0,0,dp(28),dp(28),dp(28),dp(28)});
+        hero.setBackground(heroBg);
 
         LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.VERTICAL);
-        header.setPadding(dp(20), dp(22), dp(20), dp(22));
-        header.setBackground(rounded(panel2, 24));
-        TextView brand = label("العالمي", 31, white, true);
-        brand.setGravity(Gravity.RIGHT);
-        TextView tagline = label("مركز العناية الذكية بالهاتف", 14, muted, false);
-        tagline.setGravity(Gravity.RIGHT);
-        TextView edition = label("ALALAMY PHONE CARE  •  1.3.1", 10, accent, true);
-        edition.setGravity(Gravity.RIGHT);
-        header.addView(brand);
-        header.addView(tagline);
-        TextView signature = label("فخرى العالمى", 18, Color.rgb(232, 190, 92), true);
-        signature.setGravity(Gravity.RIGHT);
-        LinearLayout.LayoutParams sp = matchWrap();
-        sp.topMargin = dp(10);
-        header.addView(signature, sp);
-        LinearLayout.LayoutParams ep = matchWrap();
-        ep.topMargin = dp(12);
-        header.addView(edition, ep);
-        page.addView(header, matchWrap());
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView brand = label("فخرى العالمى", 24, Color.WHITE, true);
+        brand.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView edition = label("ALALAMY PHONE CARE", 10, Color.WHITE, true);
+        edition.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        header.addView(edition);
+        hero.addView(header, matchWrap());
 
-        TextView statusTitle = sectionTitle("نظرة عامة");
-        addTop(page, statusTitle);
+        TextView subtitle = label("منظف الهاتف والعناية الذكية", 14,
+                Color.rgb(225, 241, 255), false);
+        subtitle.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams subp = matchWrap();
+        subp.topMargin = dp(8);
+        hero.addView(subtitle, subp);
+
+        LinearLayout.LayoutParams ringParams = new LinearLayout.LayoutParams(dp(224), dp(224));
+        ringParams.topMargin = dp(26);
+        TextView cleanCircle = label("ملفات غير مهمة\\n\\nينظف", 24, Color.WHITE, true);
+        cleanCircle.setGravity(Gravity.CENTER);
+        GradientDrawable ring = new GradientDrawable();
+        ring.setShape(GradientDrawable.OVAL);
+        ring.setColor(Color.rgb(0, 126, 235));
+        ring.setStroke(dp(7), Color.rgb(151, 220, 255));
+        cleanCircle.setBackground(ring);
+        cleanCircle.setElevation(dp(8));
+        cleanCircle.setOnClickListener(v -> new CleanerPage(this).show());
+        hero.addView(cleanCircle, ringParams);
+        page.addView(hero, matchWrap());
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(16), dp(20), dp(16), dp(28));
+        content.setBackgroundColor(Color.WHITE);
+
+        TextView statusTitle = label("حالة الهاتف", 18, Color.rgb(35, 45, 58), true);
+        statusTitle.setGravity(Gravity.RIGHT);
+        content.addView(statusTitle, matchWrap());
         metrics = new LinearLayout(this);
         metrics.setOrientation(LinearLayout.VERTICAL);
-        page.addView(metrics, matchWrap());
+        LinearLayout.LayoutParams mp = matchWrap();
+        mp.topMargin = dp(12);
+        content.addView(metrics, mp);
 
-        TextView toolsTitle = sectionTitle("أدوات العناية");
-        addTop(page, toolsTitle);
-        addToolGrid(page);
+        TextView toolsTitle = label("أدوات الهاتف", 19, Color.rgb(35, 45, 58), true);
+        toolsTitle.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams tp = matchWrap();
+        tp.topMargin = dp(18);
+        tp.bottomMargin = dp(12);
+        content.addView(toolsTitle, tp);
+        addToolGrid(content);
 
         Button refresh = new Button(this);
         refresh.setText("تحديث حالة الهاتف");
         refresh.setTextColor(Color.WHITE);
         refresh.setAllCaps(false);
         refresh.setTextSize(15);
-        refresh.setBackground(rounded(Color.rgb(0, 133, 125), 16));
+        refresh.setBackground(rounded(Color.rgb(0, 112, 224), 18));
         refresh.setOnClickListener(v -> refresh());
         LinearLayout.LayoutParams rp = matchWrap();
-        rp.topMargin = dp(16);
-        page.addView(refresh, rp);
+        rp.topMargin = dp(12);
+        content.addView(refresh, rp);
 
-        TextView footer = label("العالمي • أدوات واضحة وآمنة بدون وعود تنظيف وهمية", 11, muted, false);
+        TextView footer = label("ALALAMY PHONE CARE • فخرى العالمى", 11,
+                Color.rgb(120, 130, 145), false);
         footer.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams fp = matchWrap();
-        fp.topMargin = dp(20);
-        page.addView(footer, fp);
+        fp.topMargin = dp(18);
+        content.addView(footer, fp);
+
+        page.addView(content, matchWrap());
         setContentView(scroll);
     }
 
     private void addToolGrid(LinearLayout page) {
         addToolRow(page,
-                "▣", "تنظيف التخزين", "إدارة المساحة والملفات", blue,
+                "🧹", "منظف الهاتف", "تنظيف آمن للتخزين", Color.rgb(0, 145, 235),
+                () -> new CleanerPage(this).show(),
+                "🚀", "توفير البطارية", "إعدادات الطاقة", Color.rgb(245, 105, 45),
+                () -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_SETTINGS));
+        addToolRow(page,
+                "🗂️", "إدارة الملفات", "استعراض ملفات الجهاز", Color.rgb(0, 170, 125),
                 () -> openSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS, Settings.ACTION_SETTINGS),
-                "▤", "إدارة التطبيقات", "مراجعة التطبيقات ومساحتها", accent,
+                "📱", "إدارة التطبيقات", "التطبيقات والمساحة", Color.rgb(0, 185, 145),
                 () -> openSettings(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, Settings.ACTION_APPLICATION_SETTINGS));
         addToolRow(page,
-                "ϟ", "توفير البطارية", "إعدادات الطاقة والاستهلاك", blue,
-                () -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_SETTINGS),
-                "✓", "اختبارات الهاتف", "الشاشة واللمس والكاميرا", accent,
-                () -> new TestsPage(this).show());
+                "🖼️", "اختبارات الهاتف", "الشاشة واللمس والكاميرا", Color.rgb(90, 105, 225),
+                () -> new TestsPage(this).show(),
+                "📶", "فحص Wi-Fi", "إعدادات الاتصال الآمنة", Color.rgb(0, 150, 225),
+                () -> openSettings(Settings.ACTION_WIFI_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS));
         addToolRow(page,
-                "⌁", "فحص Wi-Fi", "إعدادات الاتصال الآمنة", blue,
-                () -> openSettings(Settings.ACTION_WIFI_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS),
-                "↗", "تقرير الهاتف", "إنشاء تقرير ومشاركته", accent,
+                "🧠", "مراقبة الذاكرة", "قراءة استهلاك RAM", Color.rgb(0, 175, 150),
+                () -> new RamMonitorPage(this).show(),
+                "📊", "تقرير الهاتف", "مشاركة حالة الجهاز", Color.rgb(245, 155, 0),
                 this::shareReport);
-        addToolRow(page,
-                "✦", "منظف الهاتف", "تنظيف آمن وتحليل المساحة", accent,
-                () -> new CleanerPage(this).show(),
-                "◉", "مراقبة الذاكرة", "عرض استهلاك RAM", blue,
-                () -> new RamMonitorPage(this).show());
     }
 
     private void addToolRow(LinearLayout page,
@@ -175,7 +201,7 @@ public class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.addView(toolCard(icon1, title1, detail1, color1, action1),
-                new LinearLayout.LayoutParams(0, dp(142), 1));
+                new LinearLayout.LayoutParams(0, dp(132), 1));
         View gap = new View(this);
         row.addView(gap, new LinearLayout.LayoutParams(dp(10), 1));
         row.addView(toolCard(icon2, title2, detail2, color2, action2),
@@ -189,31 +215,24 @@ public class MainActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER);
-        card.setPadding(dp(10), dp(12), dp(10), dp(10));
-        card.setBackground(rounded(panel, 18));
+        card.setPadding(dp(8), dp(12), dp(8), dp(10));
+        card.setBackground(rounded(Color.WHITE, 18));
+        card.setElevation(dp(2));
         card.setClickable(true);
         card.setFocusable(true);
         card.setOnClickListener(v -> action.run());
 
-        TextView icon = label(symbol, 25, color, true);
+        TextView icon = label(symbol, 37, color, true);
         icon.setGravity(Gravity.CENTER);
-        icon.setBackground(rounded(panel2, 15));
         icon.setContentDescription("أيقونة " + title);
-        card.addView(icon, new LinearLayout.LayoutParams(dp(48), dp(42)));
+        card.addView(icon, new LinearLayout.LayoutParams(dp(66), dp(58)));
 
-        TextView name = label(title, 14, white, true);
+        TextView name = label(title, 14, Color.rgb(45, 48, 55), true);
         name.setGravity(Gravity.CENTER);
-        name.setMaxLines(1);
+        name.setMaxLines(2);
         LinearLayout.LayoutParams nameParams = matchWrap();
-        nameParams.topMargin = dp(9);
+        nameParams.topMargin = dp(7);
         card.addView(name, nameParams);
-
-        TextView description = label(detail, 10, muted, false);
-        description.setGravity(Gravity.CENTER);
-        description.setMaxLines(2);
-        LinearLayout.LayoutParams detailParams = matchWrap();
-        detailParams.topMargin = dp(4);
-        card.addView(description, detailParams);
         return card;
     }
 
