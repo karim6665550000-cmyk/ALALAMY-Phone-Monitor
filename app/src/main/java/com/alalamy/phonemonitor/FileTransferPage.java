@@ -20,6 +20,7 @@ import android.net.wifi.p2p.WifiP2pConfig;
 import android.net.wifi.p2p.WifiP2pDevice;
 import android.net.wifi.p2p.WifiP2pDeviceList;
 import android.net.wifi.p2p.WifiP2pInfo;
+import android.net.wifi.p2p.WifiP2pGroup;
 import android.net.wifi.p2p.WifiP2pManager;
 import android.os.Build;
 import android.os.Handler;
@@ -27,10 +28,12 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.ImageView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.graphics.Color;
+import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 
@@ -50,11 +53,22 @@ import java.util.concurrent.CountDownLatch;
 import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.UUID;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.EncodeHintType;
+import com.google.zxing.MultiFormatWriter;
+import com.google.zxing.common.BitMatrix;
+import com.journeyapps.barcodescanner.ScanContract;
+import com.journeyapps.barcodescanner.ScanOptions;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Direct, user-approved peer-to-peer file transfer over Wi-Fi Direct only. */
 public class FileTransferPage {
     private static final int PICK_SEND = 7101, PICK_SAVE = 7105, ENABLE_BT = 7104;
     private static final int PORT = 8988;
+    private static final String QR_PREFIX = "ALALAMY-WIFI-DIRECT:";
+    private String pendingQrDeviceAddress;
+    private boolean waitingForQrPeer;
     private static final UUID BT_UUID = UUID.fromString("7a4f1c20-4d7b-4e3d-9c62-5d11b8d4a921");
     private final Activity activity;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -233,10 +247,10 @@ public class FileTransferPage {
         status = addText(pageContent, "الحالة: غير متصل", 14, 0xff00d6c0, true);
         progressText = addText(pageContent, "جاهز للاتصال", 12, 0xff9aaabe, false);
         addText(pageContent, "اختر طريقة النقل", 17, Color.WHITE, true);
-        addFeatureCard("إرسال الملفات", "ابحث عن أجهزة الاستقبال القريبة عبر Wi-Fi Direct",
-                0xff267dca, 0xff174b91, "⌕", () -> startCombinedDiscovery());
-        addFeatureCard("استقبال الملفات", "شغّل استقبال Wi-Fi وانتظر اتصال الهاتف الآخر",
-                0xff087f78, 0xff07534f, "↓", () -> startWifiServerIfOwner());
+        addFeatureCard("إرسال الملفات", "افتح قارئ QR وامسح رمز هاتف الاستقبال",
+                0xff267dca, 0xff174b91, "▦", () -> startQrScanner());
+        addFeatureCard("استقبال الملفات", "أنشئ رمز QR ليقوم الهاتف الآخر بمسحه",
+                0xff087f78, 0xff07534f, "▣", () -> startWifiServerIfOwner());
         addText(pageContent, "أجهزة الاستقبال القريبة", 17, Color.WHITE, true);
         deviceList = new LinearLayout(activity);
         deviceList.setOrientation(LinearLayout.VERTICAL);
@@ -411,6 +425,88 @@ public class FileTransferPage {
                 });
             }
         });
+    }
+
+    private void startQrScanner() {
+        try {
+            ScanOptions options = new ScanOptions();
+            options.setDesiredBarcodeFormats(ScanOptions.QR_CODE);
+            options.setPrompt("وجّه الكاميرا إلى رمز الاستقبال في الهاتف الآخر");
+            options.setBeepEnabled(false);
+            options.setOrientationLocked(true);
+            options.setCaptureActivity(com.journeyapps.barcodescanner.CaptureActivity.class);
+            new com.journeyapps.barcodescanner.ScanContract() {
+            };
+            new com.journeyapps.barcodescanner.ScanContract();
+            new com.journeyapps.barcodescanner.ScanContract();
+            com.journeyapps.barcodescanner.IntentIntegrator integrator =
+                    new com.journeyapps.barcodescanner.IntentIntegrator(activity);
+            integrator.setDesiredBarcodeFormats(com.journeyapps.barcodescanner.IntentIntegrator.QR_CODE);
+            integrator.setPrompt("وجّه الكاميرا إلى رمز الاستقبال في الهاتف الآخر");
+            integrator.setBeepEnabled(false);
+            integrator.setOrientationLocked(true);
+            integrator.initiateScan();
+        } catch (Exception e) {
+            setStatus("تعذر فتح قارئ QR: " + (e.getMessage() == null ? "خطأ بالكاميرا" : e.getMessage()));
+        }
+    }
+
+    private void showReceiverQrWhenReady() {
+        if (wifiManager == null || wifiChannel == null) return;
+        wifiManager.requestGroupInfo(wifiChannel, group -> {
+            if (group == null || group.getOwner() == null || group.getOwner().deviceAddress == null
+                    || group.getOwner().deviceAddress.isEmpty()) {
+                setStatus("تم تجهيز الاستقبال، لكن تعذر قراءة عنوان Wi-Fi Direct لإنشاء QR. أعد تشغيل الاستقبال.");
+                return;
+            }
+            String address = group.getOwner().deviceAddress;
+            String payload = QR_PREFIX + address;
+            main.post(() -> showQrDialog(payload, address));
+        });
+    }
+
+    private void showQrDialog(String payload, String address) {
+        try {
+            Map<EncodeHintType,Object> hints = new HashMap<>();
+            hints.put(EncodeHintType.MARGIN, 2);
+            BitMatrix matrix = new MultiFormatWriter().encode(payload, BarcodeFormat.QR_CODE, 720, 720, hints);
+            Bitmap bitmap = Bitmap.createBitmap(720, 720, Bitmap.Config.RGB_565);
+            for (int x=0;x<720;x++) for (int y=0;y<720;y++)
+                bitmap.setPixel(x,y,matrix.get(x,y) ? Color.BLACK : Color.WHITE);
+            ImageView qr = new ImageView(activity);
+            qr.setImageBitmap(bitmap);
+            qr.setAdjustViewBounds(true);
+            qr.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            LinearLayout box = new LinearLayout(activity);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setGravity(Gravity.CENTER);
+            box.setPadding(dp(20),dp(16),dp(20),dp(12));
+            box.addView(qr,new LinearLayout.LayoutParams(dp(280),dp(280)));
+            TextView caption = label("افتح «إرسال الملفات» في الهاتف الآخر وامسح هذا الرمز.\nاترك هذه الشاشة مفتوحة حتى يكتمل الاتصال.",14,0xffd8e1ee,true);
+            caption.setGravity(Gravity.CENTER);
+            box.addView(caption,matchWrap());
+            new AlertDialog.Builder(activity).setTitle("رمز استقبال ALALAMY")
+                    .setView(box).setNegativeButton("إخفاء",null).show();
+            setStatus("رمز الاستقبال جاهز للمسح • " + address);
+        } catch (Exception e) {
+            setStatus("تعذر إنشاء رمز QR: " + e.getMessage());
+        }
+    }
+
+    private void handleScannedQr(String contents) {
+        if (contents == null || !contents.startsWith(QR_PREFIX)) {
+            setStatus("رمز QR غير صالح. امسح رمز استقبال ALALAMY من الهاتف الآخر.");
+            return;
+        }
+        String address = contents.substring(QR_PREFIX.length()).trim();
+        if (!address.matches("(?i)[0-9a-f]{2}(:[0-9a-f]{2}){5}")) {
+            setStatus("بيانات رمز الاستقبال غير صحيحة؛ أعد المسح.");
+            return;
+        }
+        pendingQrDeviceAddress = address;
+        waitingForQrPeer = true;
+        setStatus("تمت قراءة رمز الاستقبال. جارٍ البحث عن الهاتف المطابق عبر Wi-Fi Direct…");
+        startWifiDiscovery();
     }
 
     private void startTcpServer() {
@@ -648,6 +744,15 @@ public class FileTransferPage {
     }
 
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == com.journeyapps.barcodescanner.IntentIntegrator.REQUEST_CODE) {
+            com.journeyapps.barcodescanner.IntentResult scan =
+                    com.journeyapps.barcodescanner.IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
+            if (scan != null) {
+                if (scan.getContents() != null) handleScannedQr(scan.getContents());
+                else setStatus("تم إلغاء قراءة رمز QR.");
+            }
+            return;
+        }
         if (requestCode == ENABLE_BT) {
             int resumeAction = pendingPermissionAction;
             pendingPermissionAction = 0;
