@@ -78,8 +78,14 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
         if (fileTransferPage != null) fileTransferPage.onActivityResult(requestCode, resultCode, data);
         if (fileManagerPage != null) fileManagerPage.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == SAVE_INCOMING_FILE && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            copyIncomingFile(data.getData());
+        if (requestCode == SAVE_INCOMING_FILE) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                copyIncomingFile(data.getData());
+            } else {
+                pendingIncomingFile = null;
+                incomingFileIndex++;
+                promptNextIncomingSave();
+            }
         }
     }
 
