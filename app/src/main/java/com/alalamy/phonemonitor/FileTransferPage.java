@@ -457,6 +457,7 @@ public class FileTransferPage {
             integrator.setPrompt("وجّه الكاميرا إلى رمز الاستقبال في الهاتف الآخر");
             integrator.setBeepEnabled(false);
             integrator.setOrientationLocked(true);
+            integrator.setCaptureActivity(AlalamyQrCaptureActivity.class);
             integrator.initiateScan();
         } catch (Exception e) {
             setStatus("لم يتم فتح قارئ QR. تأكد من السماح بالكاميرا ثم أعد المحاولة: "
