@@ -359,6 +359,10 @@ public class FileTransferPage {
     private void onWifiConnection(WifiP2pInfo info) {
         if (info == null) return;
         if (!info.groupFormed) {
+            if (pendingQrDeviceAddress != null) {
+                qrConnectInProgress = false;
+                waitingForQrPeer = true;
+            }
             setStatus("لا يوجد اتصال Wi-Fi Direct حاليًا؛ يمكنك بدء استقبال جديد أو البحث.");
             return;
         }
@@ -376,6 +380,7 @@ public class FileTransferPage {
     }
 
     private void startWifiServerIfOwner() {
+        manualDisconnect = false;
         if (wifiManager == null) { setupWifiDirect(); }
         if (wifiManager == null) { setStatus("Wi-Fi Direct غير مدعوم على هذا الهاتف"); return; }
         if (!hasWifiPermission()) {
@@ -452,16 +457,23 @@ public class FileTransferPage {
     }
 
     private void showReceiverQrWhenReady() {
-        if (wifiManager == null || wifiChannel == null) return;
+        requestReceiverGroupInfo(0);
+    }
+
+    private void requestReceiverGroupInfo(int attempt) {
+        if (closed || !receiverQrRequested || wifiManager == null || wifiChannel == null) return;
         wifiManager.requestGroupInfo(wifiChannel, group -> {
-            if (group == null || group.getOwner() == null || group.getOwner().deviceAddress == null
-                    || group.getOwner().deviceAddress.isEmpty()) {
-                setStatus("تم تجهيز الاستقبال، لكن تعذر قراءة عنوان Wi-Fi Direct لإنشاء QR. أعد تشغيل الاستقبال.");
-                return;
+            if (group != null && group.getOwner() != null
+                    && group.getOwner().deviceAddress != null
+                    && !group.getOwner().deviceAddress.isEmpty()) {
+                String address = group.getOwner().deviceAddress;
+                String payload = QR_PREFIX + address;
+                main.post(() -> showQrDialog(payload, address));
+            } else if (attempt < 8) {
+                main.postDelayed(() -> requestReceiverGroupInfo(attempt + 1), 650);
+            } else {
+                setStatus("خدمة Wi-Fi Direct لم تُرجع بيانات مجموعة الاستقبال. أوقف الاستقبال وابدأه مرة أخرى.");
             }
-            String address = group.getOwner().deviceAddress;
-            String payload = QR_PREFIX + address;
-            main.post(() -> showQrDialog(payload, address));
         });
     }
 
@@ -512,8 +524,12 @@ public class FileTransferPage {
 
     private void startTcpServer() {
         if (serverThread != null && serverThread.isAlive()) {
-            setStatus("خادم Wi-Fi Direct يعمل بالفعل وجاهز لاتصال جديد.");
-            if (receiverQrRequested && listeningTcpServer != null) showReceiverQrWhenReady();
+            if (listeningTcpServer != null && !listeningTcpServer.isClosed()) {
+                setStatus("خادم Wi-Fi Direct يعمل بالفعل وجاهز لاتصال جديد.");
+                if (receiverQrRequested) showReceiverQrWhenReady();
+            } else {
+                main.postDelayed(() -> startTcpServer(), 350);
+            }
             return;
         }
         serverThread = new Thread(() -> {
@@ -881,6 +897,10 @@ public class FileTransferPage {
                     save.putExtra(Intent.EXTRA_TITLE, receivedName);
                     activity.startActivityForResult(save, PICK_SAVE);
                 }).setNegativeButton("حذف الملف", (d,w) -> {
+                    if (receivedTemp != null) receivedTemp.delete();
+                    receivedTemp = null;
+                    if (receiveDecision != null) receiveDecision.countDown();
+                }).setOnCancelListener(d -> {
                     if (receivedTemp != null) receivedTemp.delete();
                     receivedTemp = null;
                     if (receiveDecision != null) receiveDecision.countDown();
