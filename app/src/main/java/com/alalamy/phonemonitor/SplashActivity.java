@@ -56,7 +56,7 @@ public final class SplashActivity extends Activity {
         root.addView(brand, brandParams);
 
         TextView title = new TextView(this);
-        title.setText("ALALAMY PHONE CARE");
+        title.setText("ALALAMY NEXT GENERATION");
         title.setTextColor(Color.rgb(0, 215, 205));
         title.setTextSize(13);
         title.setLetterSpacing(0.12f);
@@ -77,7 +77,7 @@ public final class SplashActivity extends Activity {
         root.addView(line, lineParams);
 
         TextView tagline = new TextView(this);
-        tagline.setText("العناية الذكية بهاتفك");
+        tagline.setText("منظومة ذكية متكاملة لهاتفك");
         tagline.setTextColor(Color.rgb(173, 192, 214));
         tagline.setTextSize(14);
         tagline.setGravity(Gravity.CENTER);
