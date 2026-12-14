@@ -1,173 +1,35 @@
 package com.alalamy.phonemonitor;
-
-import android.Manifest;
-import android.app.Activity;
-import android.app.AlertDialog;
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothManager;
-import android.bluetooth.le.BluetoothLeScanner;
-import android.bluetooth.le.ScanCallback;
-import android.bluetooth.le.ScanResult;
-import android.content.Context;
-import android.content.pm.PackageManager;
-import android.graphics.Color;
-import android.os.Build;
-import android.os.Handler;
-import android.os.Looper;
-import android.view.Gravity;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
-import java.util.LinkedHashMap;
-import java.util.Locale;
-import java.util.Map;
-
-public final class AirPodsPage {
-    private final Activity activity;
-    private AlertDialog dialog;
-    private LinearLayout results;
-    private TextView status;
-    private BluetoothLeScanner scanner;
-    private ScanCallback callback;
-    private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Map<String, String> found = new LinkedHashMap<>();
-    private static final int REQUEST_SCAN = 8301;
-    private final int white = Color.rgb(241,246,253);
-    private final int muted = Color.rgb(151,166,187);
-    private final int accent = Color.rgb(0,205,190);
-
-    public AirPodsPage(Activity activity) { this.activity = activity; }
-
-    public void show() {
-        LinearLayout root = new LinearLayout(activity);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(20), dp(18), dp(20), dp(16));
-        root.setBackgroundColor(Color.rgb(7,11,19));
-        TextView intro = text("قرّب السماعة من الهاتف وافتح علبتها أو أخرجها من العلبة، ثم ابدأ البحث. قد لا تعلن بعض السماعات عن اسمها أثناء الفحص.", 13, muted);
-        root.addView(intro);
-        status = text("جاهز للبحث عن سماعات Bluetooth القريبة", 14, accent);
-        LinearLayout.LayoutParams sp = wrap(); sp.topMargin=dp(14); root.addView(status,sp);
-        ScrollView scroll = new ScrollView(activity);
-        results = new LinearLayout(activity); results.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1,0,1); rp.topMargin=dp(12);
-        scroll.addView(results); root.addView(scroll,rp);
-        dialog = new AlertDialog.Builder(activity).setTitle("التعرّف على AirPods")
-                .setView(root)
-                .setPositiveButton("بدء البحث", null)
-                .setNeutralButton("إيقاف", (d,w)->stopScan())
-                .setNegativeButton("إغلاق", (d,w)->stopScan()).create();
-        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> beginScan()));
-        dialog.setOnDismissListener(d -> stopScan());
-        dialog.show();
-    }
-
-    private void beginScan() {
-        if (!hasPermissions()) {
-            if (Build.VERSION.SDK_INT >= 31) {
-                activity.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}, REQUEST_SCAN);
-            } else {
-                activity.requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, REQUEST_SCAN);
-            }
-            status.setText("اسمح بصلاحية البحث عن الأجهزة القريبة لبدء الفحص");
-            return;
-        }
-        BluetoothManager manager = (BluetoothManager) activity.getSystemService(Context.BLUETOOTH_SERVICE);
-        BluetoothAdapter adapter = manager == null ? null : manager.getAdapter();
-        if (adapter == null || !adapter.isEnabled()) {
-            status.setText("فعّل Bluetooth من إعدادات الهاتف ثم أعد البحث");
-            return;
-        }
-        stopScan();
-        found.clear(); results.removeAllViews();
-        scanner = adapter.getBluetoothLeScanner();
-        if (scanner == null) { status.setText("الفحص القريب غير مدعوم على هذا الجهاز"); return; }
-        callback = new ScanCallback() {
-            @Override public void onScanResult(int callbackType, ScanResult result) {
-                BluetoothDevice device = result.getDevice();
-                String name = null;
-                try { name = device.getName(); } catch (SecurityException ignored) {}
-                if (name == null || name.trim().isEmpty()) name = result.getScanRecord() == null ? null : result.getScanRecord().getDeviceName();
-                if (name == null || name.trim().isEmpty()) return;
-                String address = "جهاز قريب";
-                try { address = device.getAddress(); } catch (SecurityException ignored) {}
-                String key = address;
-                String model = identify(name);
-                String detail = "الاسم: " + name + "\nالتصنيف: " + model + "\nقوة الإشارة: " + result.getRssi() + " dBm\nالمعرّف: " + mask(address);
-                if (!found.containsKey(key)) {
-                    found.put(key, detail);
-                    addResult(detail);
-                }
-                status.setText("تم العثور على " + found.size() + " جهاز/سماعة • البحث مستمر...");
-            }
-            @Override public void onScanFailed(int errorCode) {
-                status.setText("تعذر بدء البحث (رمز " + errorCode + "). جرّب تفعيل Bluetooth.");
-            }
-        };
-        try {
-            scanner.startScan(callback);
-            status.setText("جاري البحث لمدة 12 ثانية...");
-            handler.postDelayed(() -> {
-                stopScan();
-                status.setText(found.isEmpty() ? "لم تظهر سماعة معلنة عن اسمها. قرّبها وافتح العلبة ثم أعد البحث." : "انتهى البحث • الأجهزة الظاهرة: " + found.size());
-            },12000);
-        } catch (SecurityException e) {
-            status.setText("صلاحية Bluetooth غير متاحة. امنح الصلاحية ثم أعد المحاولة.");
-        } catch (Exception e) {
-            status.setText("تعذر تشغيل البحث على هذا الجهاز.");
-        }
-    }
-
-    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        if (requestCode != REQUEST_SCAN) return;
-        boolean ok = grantResults.length > 0;
-        for (int result : grantResults) ok &= result == PackageManager.PERMISSION_GRANTED;
-        if (ok) beginScan();
-        else if (status != null) status.setText("لم تُمنح صلاحية البحث؛ لن يتم فحص الأجهزة القريبة.");
-    }
-
-    private boolean hasPermissions() {
-        if (Build.VERSION.SDK_INT >= 31)
-            return activity.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
-                    && activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
-        return activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-    }
-
-    private String identify(String name) {
-        String n = name.toLowerCase(Locale.ROOT).replace(" ", "");
-        if (n.contains("airpodsmax")) return "Apple AirPods Max (حسب الاسم المعلن)";
-        if (n.contains("airpodspro")) return "Apple AirPods Pro (حسب الاسم المعلن)";
-        if (n.contains("airpods4")) return "Apple AirPods 4 (حسب الاسم المعلن)";
-        if (n.contains("airpods3")) return "Apple AirPods 3 (حسب الاسم المعلن)";
-        if (n.contains("airpods2")) return "Apple AirPods 2 (حسب الاسم المعلن)";
-        if (n.contains("airpods")) return "Apple AirPods • الجيل غير محدد";
-        if (n.contains("beats")) return "سماعة Beats";
-        return "سماعة Bluetooth • لا يمكن تأكيد أنها AirPods من الاسم وحده";
-    }
-
-    private String mask(String address) {
-        if (address == null || address.length() < 5) return "غير متاح";
-        return "••:••:••:" + address.substring(address.length()-5);
-    }
-
-    private void addResult(String detail) {
-        TextView item = text(detail, 13, white);
-        item.setPadding(dp(14),dp(12),dp(14),dp(12));
-        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-        bg.setColor(Color.rgb(17,25,39)); bg.setCornerRadius(dp(14));
-        item.setBackground(bg);
-        LinearLayout.LayoutParams p=wrap(); p.bottomMargin=dp(8); results.addView(item,p);
-    }
-
-    private TextView text(String value,int size,int color) {
-        TextView t=new TextView(activity); t.setText(value); t.setTextSize(size); t.setTextColor(color);
-        t.setGravity(Gravity.RIGHT); t.setLineSpacing(dp(3),1f); return t;
-    }
-    private int dp(int v){return Math.round(v*activity.getResources().getDisplayMetrics().density);}
-    private LinearLayout.LayoutParams wrap(){return new LinearLayout.LayoutParams(-1,-2);}
-    private void stopScan() {
-        handler.removeCallbacksAndMessages(null);
-        if(scanner!=null && callback!=null) try { scanner.stopScan(callback); } catch(Exception ignored) {}
-        callback=null; scanner=null;
-    }
+import android.Manifest;import android.app.*;import android.bluetooth.*;import android.bluetooth.le.*;import android.content.*;import android.content.pm.PackageManager;import android.graphics.Color;import android.media.AudioManager;import android.os.*;import android.view.*;import android.widget.*;import java.util.*;import java.util.UUID;
+public final class AirPodsPage{
+ private static final int REQ=8301; private static final UUID BS=UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb"), BL=UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb");
+ private final Activity a;private final Handler h=new Handler(Looper.getMainLooper());private final Map<String,TextView> rows=new LinkedHashMap<>();private AlertDialog dlg;private LinearLayout list;private TextView status;private BluetoothLeScanner scanner;private ScanCallback cb;private BluetoothGatt gatt;
+ public AirPodsPage(Activity a){this.a=a;}
+ public void show(){LinearLayout root=new LinearLayout(a);root.setOrientation(1);root.setPadding(dp(16),dp(14),dp(16),dp(12));root.setBackgroundColor(Color.rgb(7,11,19));
+ root.addView(t("اكتشاف سماعات وأجهزة الصوت من مختلف الشركات. اضغط على أي جهاز لمحاولة قراءة نسبة البطارية.",13,0xff9baabd));
+ status=t("الأجهزة المقترنة والبحث القريب",13,0xff00cdbf);root.addView(status);
+ LinearLayout media=new LinearLayout(a);media.setGravity(Gravity.CENTER);addBtn(media,"السابق",KeyEvent.KEYCODE_MEDIA_PREVIOUS);addBtn(media,"تشغيل / إيقاف",KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);addBtn(media,"التالي",KeyEvent.KEYCODE_MEDIA_NEXT);root.addView(media);
+ root.addView(t("أوامر الوسائط تتحكم في مشغل الهاتف النشط. وظائف مثل ANC والشفافية تعتمد على دعم الشركة المصنّعة.",11,0xff9baabd));
+ ScrollView sc=new ScrollView(a);list=new LinearLayout(a);list.setOrientation(1);sc.addView(list);root.addView(sc,new LinearLayout.LayoutParams(-1,0,1));
+ dlg=new AlertDialog.Builder(a).setTitle("السماعات والأجهزة الصوتية").setView(root).setPositiveButton("بحث",null).setNeutralButton("المقترنة",null).setNegativeButton("إغلاق",(d,w)->stop()).create();
+ dlg.setOnShowListener(v->{dlg.getButton(-1).setOnClickListener(x->scan());dlg.getButton(-3).setOnClickListener(x->bonded());});dlg.setOnDismissListener(v->stop());dlg.show();bonded();}
+ private void bonded(){if(!connectPerm()){ask();return;}BluetoothAdapter ad=adapter();if(ad==null){status.setText("Bluetooth غير متاح");return;}try{Set<BluetoothDevice> set=ad.getBondedDevices();for(BluetoothDevice d:set)add(d,-1);status.setText("الأجهزة المقترنة: "+set.size());}catch(Exception e){status.setText("تعذر قراءة الأجهزة المقترنة");}}
+ private void scan(){if(!scanPerm()){ask();return;}BluetoothAdapter ad=adapter();if(ad==null||!ad.isEnabled()){status.setText("فعّل Bluetooth أولًا");return;}stop();rows.clear();list.removeAllViews();try{scanner=ad.getBluetoothLeScanner();if(scanner==null){status.setText("الفحص غير مدعوم");return;}cb=new ScanCallback(){@Override public void onScanResult(int ct,ScanResult r){BluetoothDevice d=r.getDevice();String n=null;try{n=d.getName();}catch(Exception ignored){}if((n==null||n.isEmpty())&&r.getScanRecord()!=null)n=r.getScanRecord().getDeviceName();if(n==null||n.isEmpty())n="جهاز غير معلن الاسم";add(d,r.getRssi(),n);}@Override public void onScanFailed(int e){status.setText("فشل البحث: "+e);}};
+ scanner.startScan(cb);status.setText("بحث عن كل أجهزة Bluetooth القريبة لمدة 20 ثانية...");h.postDelayed(()->{stop();status.setText("انتهى البحث • "+rows.size()+" جهازًا");},20000);}catch(Exception e){status.setText("تعذر بدء البحث؛ تحقق من الصلاحيات");}}
+ private void add(BluetoothDevice d,int r){add(d,r,null);}private void add(BluetoothDevice d,int r,String supplied){String name=supplied;try{if(name==null){name=d.getName();}}catch(Exception ignored){}if(name==null||name.trim().isEmpty())name="جهاز Bluetooth";String key=name;try{key=d.getAddress();}catch(Exception ignored){}String title=name;TextView old=rows.get(key);if(old!=null){if(r!=-1)old.setText(card(title,r,d));return;}TextView v=t(card(title,r,d),13,0xfff1f6fd);v.setPadding(dp(12),dp(12),dp(12),dp(12));android.graphics.drawable.GradientDrawable b=new android.graphics.drawable.GradientDrawable();b.setColor(0xff111927);b.setCornerRadius(dp(13));v.setBackground(b);rows.put(key,v);v.setOnClickListener(x->battery(d,title));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(7);list.addView(v,p);}
+ private String card(String n,int r,BluetoothDevice d){return "🎧 "+n+"\nالعلامة المحتملة: "+brand(n)+"\nالإشارة: "+(r==-1?"غير متاحة":r+" dBm")+"\nالبطارية: اضغط لمحاولة القراءة";}
+ private String brand(String s){String n=s.toLowerCase(Locale.ROOT);String[][] brands={{"airpods","Apple"},{"beats","Beats"},{"galaxy buds","Samsung"},{"samsung","Samsung"},{"sony","Sony"},{"jbl","JBL"},{"bose","Bose"},{"soundcore","Soundcore"},{"anker","Anker"},{"huawei","Huawei"},{"freebuds","Huawei"},{"xiaomi","Xiaomi"},{"redmi","Xiaomi/Redmi"},{"oppo","OPPO"},{"enco","OPPO"},{"oneplus","OnePlus"},{"skullcandy","Skullcandy"},{"nothing","Nothing"},{"realme","realme"},{"earfun","EarFun"},{"edifier","Edifier"},{"jabra","Jabra"},{"sennheiser","Sennheiser"},{"marshall","Marshall"}};for(String[] x:brands)if(n.contains(x[0]))return x[1]+" (من الاسم المعلن)";return "غير محددة؛ الاسم لا يكفي لتأكيد الشركة أو الموديل";}
+ private void battery(BluetoothDevice d,String name){if(!connectPerm()){ask();return;}status.setText("محاولة قراءة بطارية "+name+" عبر خدمة BLE القياسية...");try{if(gatt!=null){gatt.close();gatt=null;}gatt=d.connectGatt(a,false,new BluetoothGattCallback(){
+ @Override public void onConnectionStateChange(BluetoothGatt g,int s,int state){if(state==BluetoothProfile.STATE_CONNECTED)g.discoverServices();else if(state==BluetoothProfile.STATE_DISCONNECTED){g.close();if(gatt==g)gatt=null;}}
+ @Override public void onServicesDiscovered(BluetoothGatt g,int s){BluetoothGattService svc=g.getService(BS);BluetoothGattCharacteristic c=svc==null?null:svc.getCharacteristic(BL);if(c==null){h.post(()->status.setText("السماعة لا تعرض خدمة البطارية القياسية BLE؛ النسبة غير متاحة عبر هذا المسار."));g.disconnect();}else if(!g.readCharacteristic(c)){h.post(()->status.setText("تعذر طلب مستوى البطارية"));g.disconnect();}}
+ @Override public void onCharacteristicRead(BluetoothGatt g,BluetoothGattCharacteristic c,int s){if(BL.equals(c.getUuid())&&s==BluetoothGatt.GATT_SUCCESS){byte[] v=c.getValue();int n=v==null||v.length==0?-1:(v[0]&255);h.post(()->status.setText(n>=0&&n<=100?"نسبة بطارية "+name+": "+n+"%":"قراءة البطارية غير صالحة"));g.disconnect();}}
+ },BluetoothDevice.TRANSPORT_LE);h.postDelayed(()->{if(gatt!=null){status.setText("لم ترد السماعة بنسبة البطارية؛ قد لا تدعم القراءة القياسية.");try{gatt.disconnect();}catch(Exception ignored){}}},9000);}catch(Exception e){status.setText("تعذرت قراءة البطارية؛ قد تكون السماعة Classic أو غير قابلة للاتصال BLE");}}
+ private void addBtn(LinearLayout row,String label,int code){TextView b=t(label,11,0xffffffff);b.setGravity(Gravity.CENTER);b.setPadding(dp(7),dp(9),dp(7),dp(9));b.setBackgroundColor(0xff183044);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(3),dp(6),dp(3),dp(6));row.addView(b,p);b.setOnClickListener(v->{AudioManager m=(AudioManager)a.getSystemService(Context.AUDIO_SERVICE);if(m!=null){long now=SystemClock.uptimeMillis();m.dispatchMediaKeyEvent(new KeyEvent(now,now,KeyEvent.ACTION_DOWN,code,0));m.dispatchMediaKeyEvent(new KeyEvent(now,now,KeyEvent.ACTION_UP,code,0));status.setText("أُرسل أمر الوسائط إلى مشغل الهاتف النشط");}});}
+ private BluetoothAdapter adapter(){BluetoothManager m=(BluetoothManager)a.getSystemService(Context.BLUETOOTH_SERVICE);return m==null?null:m.getAdapter();}
+ private boolean connectPerm(){return Build.VERSION.SDK_INT<31||a.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED;}
+ private boolean scanPerm(){return Build.VERSION.SDK_INT>=31?a.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN)==PackageManager.PERMISSION_GRANTED&&connectPerm():a.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED;}
+ private void ask(){if(Build.VERSION.SDK_INT>=31)a.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN,Manifest.permission.BLUETOOTH_CONNECT},REQ);else a.requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION},REQ);}
+ public void onRequestPermissionsResult(int c,String[] p,int[] g){if(c!=REQ)return;boolean ok=g.length>0;for(int x:g)ok&=x==PackageManager.PERMISSION_GRANTED;if(ok)bonded();else if(status!=null)status.setText("لم تُمنح صلاحيات الأجهزة القريبة");}
+ private TextView t(String s,int size,int color){TextView v=new TextView(a);v.setText(s);v.setTextSize(size);v.setTextColor(color);v.setGravity(Gravity.RIGHT);v.setLineSpacing(dp(3),1);return v;}
+ private int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
+ private void stop(){h.removeCallbacksAndMessages(null);if(scanner!=null&&cb!=null)try{scanner.stopScan(cb);}catch(Exception ignored){}scanner=null;cb=null;}
 }
