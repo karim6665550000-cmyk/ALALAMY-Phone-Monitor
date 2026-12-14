@@ -30,10 +30,6 @@ import android.widget.Toast;
 import java.util.Locale;
 
 public class MainActivity extends Activity {
-    private LinearLayout metrics;
-    private TextView statusSummary;
-    private final Handler refreshHandler = new Handler(Looper.getMainLooper());
-    private final Runnable refreshTask = new Runnable() { public void run() { if (!isFinishing() && metrics != null) { refresh(); refreshHandler.postDelayed(this, 15000); } } };
     private final int bg = Color.rgb(7, 11, 19);
     private final int panel = Color.rgb(17, 25, 39);
     private final int panel2 = Color.rgb(22, 34, 52);
@@ -50,7 +46,6 @@ public class MainActivity extends Activity {
             getWindow().setDecorFitsSystemWindows(true);
         }
         buildScreen();
-        refresh();
     }
 
     @Override public void onBackPressed() {
@@ -63,17 +58,6 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    @Override protected void onResume() {
-        super.onResume();
-        if (metrics != null) refresh();
-        refreshHandler.removeCallbacks(refreshTask);
-        refreshHandler.postDelayed(refreshTask, 15000);
-    }
-
-    @Override protected void onPause() {
-        refreshHandler.removeCallbacks(refreshTask);
-        super.onPause();
-    }
 
     private void buildScreen() {
         ScrollView scroll = new ScrollView(this);
@@ -134,42 +118,6 @@ public class MainActivity extends Activity {
         content.setPadding(dp(16), dp(20), dp(16), dp(28));
         content.setBackgroundColor(bg);
 
-        LinearLayout statusTile = new LinearLayout(this);
-        statusTile.setOrientation(LinearLayout.HORIZONTAL);
-        statusTile.setGravity(Gravity.CENTER_VERTICAL);
-        statusTile.setPadding(dp(15), dp(13), dp(15), dp(13));
-        statusTile.setBackground(rounded(panel, 20));
-
-        PremiumIconView phoneIcon = new PremiumIconView(this, "phone", accent);
-        phoneIcon.setPadding(dp(15), dp(15), dp(15), dp(15));
-        GradientDrawable iconBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.rgb(28, 91, 126), Color.rgb(16, 43, 68)});
-        iconBg.setCornerRadius(dp(18));
-        iconBg.setStroke(dp(1), Color.rgb(39, 145, 167));
-        phoneIcon.setBackground(iconBg);
-        phoneIcon.setElevation(dp(3));
-        statusTile.addView(phoneIcon, new LinearLayout.LayoutParams(dp(62), dp(62)));
-
-        LinearLayout statusText = new LinearLayout(this);
-        statusText.setOrientation(LinearLayout.VERTICAL);
-        statusText.setPadding(dp(12), 0, 0, 0);
-        TextView statusTitle = label("حالة الهاتف", 17, white, true);
-        statusTitle.setGravity(Gravity.RIGHT);
-        statusText.addView(statusTitle, matchWrap());
-        statusSummary = label("جارٍ قراءة حالة الجهاز...", 12, accent, false);
-        statusSummary.setGravity(Gravity.RIGHT);
-        LinearLayout.LayoutParams summaryParams = matchWrap();
-        summaryParams.topMargin = dp(6);
-        statusText.addView(statusSummary, summaryParams);
-        statusTile.addView(statusText, new LinearLayout.LayoutParams(0, -2, 1));
-        content.addView(statusTile, matchWrap());
-
-        metrics = new LinearLayout(this);
-        metrics.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams mp = matchWrap();
-        mp.topMargin = dp(12);
-        content.addView(metrics, mp);
-
         TextView toolsTitle = label("أدوات الهاتف", 19, white, true);
         toolsTitle.setGravity(Gravity.RIGHT);
         LinearLayout.LayoutParams tp = matchWrap();
@@ -177,17 +125,6 @@ public class MainActivity extends Activity {
         tp.bottomMargin = dp(12);
         content.addView(toolsTitle, tp);
         addToolGrid(content);
-
-        Button refresh = new Button(this);
-        refresh.setText("تحديث حالة الهاتف");
-        refresh.setTextColor(Color.WHITE);
-        refresh.setAllCaps(false);
-        refresh.setTextSize(15);
-        refresh.setBackground(rounded(accent, 18));
-        refresh.setOnClickListener(v -> refresh());
-        LinearLayout.LayoutParams rp = matchWrap();
-        rp.topMargin = dp(12);
-        content.addView(refresh, rp);
 
         TextView footer = label("ALALAMY PHONE CARE • فخرى العالمى", 11,
                 muted, false);
@@ -204,23 +141,28 @@ public class MainActivity extends Activity {
         addToolRow(page,
                 "clean", "منظف الهاتف", "تنظيف آمن للتخزين", Color.rgb(0, 145, 235),
                 () -> new CleanerPage(this).show(),
+                "phone", "حالة الهاتف", "تفاصيل الجهاز والبطارية", Color.rgb(0, 190, 170),
+                this::showDeviceStatus);
+        addToolRow(page,
                 "battery", "توفير البطارية", "إعدادات الطاقة", Color.rgb(245, 105, 45),
-                () -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_SETTINGS));
-        addToolRow(page,
+                () -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_SETTINGS),
                 "files", "إدارة الملفات", "استعراض ملفات الجهاز", Color.rgb(0, 170, 125),
-                () -> openSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS, Settings.ACTION_SETTINGS),
+                () -> openSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS, Settings.ACTION_SETTINGS));
+        addToolRow(page,
                 "apps", "إدارة التطبيقات", "التطبيقات والمساحة", Color.rgb(0, 185, 145),
-                () -> openSettings(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, Settings.ACTION_APPLICATION_SETTINGS));
-        addToolRow(page,
+                () -> openSettings(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, Settings.ACTION_APPLICATION_SETTINGS),
                 "tests", "اختبارات الهاتف", "الشاشة واللمس والكاميرا", Color.rgb(90, 105, 225),
-                () -> new TestsPage(this).show(),
-                "wifi", "مراقبة Wi-Fi", "الشبكة والأجهزة عبر الراوتر", Color.rgb(0, 150, 225),
-                () -> new WifiMonitorPage(this).show());
+                () -> new TestsPage(this).show());
         addToolRow(page,
+                "wifi", "مراقبة Wi-Fi", "الشبكة والأجهزة عبر الراوتر", Color.rgb(0, 150, 225),
+                () -> new WifiMonitorPage(this).show(),
                 "ram", "مراقبة الذاكرة", "قراءة استهلاك RAM", Color.rgb(0, 175, 150),
-                () -> new RamMonitorPage(this).show(),
+                () -> new RamMonitorPage(this).show());
+        addToolRow(page,
                 "report", "تقرير الهاتف", "مشاركة حالة الجهاز", Color.rgb(245, 155, 0),
-                this::shareReport);
+                this::shareReport,
+                "phone", "معلومات الجهاز", "المواصفات الأساسية", Color.rgb(70, 145, 225),
+                this::showDeviceStatus);
     }
 
     private void addToolRow(LinearLayout page,
@@ -281,45 +223,36 @@ public class MainActivity extends Activity {
         return card;
     }
 
-    private void refresh() {
-        if (metrics == null) return;
-        metrics.removeAllViews();
-
+    private void showDeviceStatus() {
         Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         int level = battery == null ? -1 : battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
         int scale = battery == null ? 100 : battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
-        int percent = (level >= 0 && scale > 0) ? Math.round(level * 100f / scale) : -1;
-        String batteryValue = percent >= 0 ? percent + "%" : "غير متاح";
-        String batteryDetail = batteryState(battery);
+        String charge = level >= 0 && scale > 0 ? Math.round(level * 100f / scale) + "%" : "غير متاح";
         int temp = battery == null ? -1 : battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1);
         String temperature = temp >= 0 ? String.format(Locale.getDefault(), "%.1f °م", temp / 10.0) : "غير متاح";
-
         ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
         ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
         if (manager != null) manager.getMemoryInfo(memory);
-        String ram = manager == null ? "غير متاح" :
-                String.format(Locale.getDefault(), "%.1f / %.1f GB",
-                        (memory.totalMem - memory.availMem) / 1073741824.0,
-                        memory.totalMem / 1073741824.0);
-        String ramDetail = manager == null ? "تعذر قراءة الذاكرة" :
-                String.format(Locale.getDefault(), "متاح %.1f GB", memory.availMem / 1073741824.0);
-
+        String ram = manager != null ? String.format(Locale.getDefault(), "%.1f / %.1f GB",
+                (memory.totalMem - memory.availMem) / 1073741824.0,
+                memory.totalMem / 1073741824.0) : "غير متاح";
         StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
-        long total = fs.getTotalBytes();
-        long free = fs.getAvailableBytes();
-        long used = Math.max(0, total - free);
-        String storage = String.format(Locale.getDefault(), "%.1f GB مستخدم", used / 1073741824.0);
-        String storageDetail = String.format(Locale.getDefault(), "%.1f GB متاح من %.1f GB",
-                free / 1073741824.0, total / 1073741824.0);
-
-        String connection = networkState();
-        if (statusSummary != null) {
-            statusSummary.setText("البطارية " + batteryValue + "  •  " + connection);
-        }
-        addMetricRow("البطارية", batteryValue, batteryDetail, "RAM", ram, ramDetail);
-        addMetricRow("التخزين", storage, storageDetail, "حرارة البطارية", temperature, "قراءة حساس الجهاز");
-        addMetricRow("الاتصال", connection, "حالة اتصال الإنترنت", "الجهاز",
-                Build.MANUFACTURER + " " + Build.MODEL, "Android " + Build.VERSION.RELEASE);
+        String storage = String.format(Locale.getDefault(), "%.1f GB مستخدم • %.1f GB متاح",
+                (fs.getTotalBytes() - fs.getAvailableBytes()) / 1073741824.0,
+                fs.getAvailableBytes() / 1073741824.0);
+        String details = "البطارية: " + charge + " (" + batteryState(battery) + ")\\n"
+                + "حرارة البطارية: " + temperature + "\\n"
+                + "الذاكرة RAM: " + ram + "\\n"
+                + "التخزين: " + storage + "\\n"
+                + "الشبكة: " + networkState() + "\\n"
+                + "الجهاز: " + Build.MANUFACTURER + " " + Build.MODEL + "\\n"
+                + "Android: " + Build.VERSION.RELEASE;
+        new AlertDialog.Builder(this)
+                .setTitle("حالة الهاتف")
+                .setMessage(details)
+                .setPositiveButton("تحديث", (dialog, which) -> showDeviceStatus())
+                .setNegativeButton("إغلاق", null)
+                .show();
     }
 
     private void addMetricRow(String t1, String v1, String d1, String t2, String v2, String d2) {
