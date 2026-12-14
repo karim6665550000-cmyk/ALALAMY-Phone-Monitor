@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
         buildScreen();
     }
 
-    @Override public void onBackPressed() {
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {\n        super.onActivityResult(requestCode, resultCode, data);\n        if (requestCode == 7101) new FileTransferPage(this).onActivityResult(requestCode, resultCode, data);\n    }\n\n    @Override public void onBackPressed() {
         new AlertDialog.Builder(this)
                 .setTitle("تأكيد الخروج")
                 .setMessage("هل تريد الخروج من تطبيق العالمي؟")
@@ -168,7 +168,7 @@ public class MainActivity extends Activity {
                 () -> new RamMonitorPage(this).show(),
                 "report", "تقرير الهاتف", "مشاركة حالة الجهاز", Color.rgb(245, 155, 0),
                 this::shareReport);
-        addSingleToolRow(page, "guard", "الحارس الذكي", "فحص الأمان والخصوصية",
+        addSingleToolRow(page, "files", "نقل الملفات", "إرسال واستقبال عبر Bluetooth وWi-Fi",\n                Color.rgb(0, 190, 210), () -> new FileTransferPage(this).show());\n        addSingleToolRow(page, "guard", "الحارس الذكي", "فحص الأمان والخصوصية",
                 Color.rgb(0, 220, 220), () -> new GuardPage(this).show());
         addSingleToolRow(page, "phone", "حالة الهاتف", "تفاصيل الجهاز والبطارية",
                 Color.rgb(0, 190, 170), this::showDeviceStatus);
