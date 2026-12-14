@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -19,6 +20,7 @@ public class MainActivity extends Activity {
     Ui ui;
     private Page[] pages;
     private TextView[] tabs;
+    private HorizontalScrollView navScroll;
     private ScrollView scroll;
     private LinearLayout dashboard;
     private TextView ramSummary;
@@ -86,28 +88,35 @@ public class MainActivity extends Activity {
         screen.addView(scroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
+        navScroll = new HorizontalScrollView(this);
+        navScroll.setHorizontalScrollBarEnabled(false);
+        navScroll.setFillViewport(false);
+        navScroll.setBackgroundColor(Color.BLACK);
+        navScroll.setElevation(ui.dp(7));
         LinearLayout nav = new LinearLayout(this);
-        nav.setPadding(ui.dp(6), ui.dp(7), ui.dp(6), ui.dp(7));
-        nav.setBackgroundColor(Color.BLACK);
-        nav.setElevation(ui.dp(7));
-        nav.setGravity(Gravity.CENTER);
+        nav.setOrientation(LinearLayout.HORIZONTAL);
+        nav.setPadding(ui.dp(7), ui.dp(7), ui.dp(7), ui.dp(7));
+        nav.setGravity(Gravity.CENTER_VERTICAL);
         tabs = new TextView[names.length];
         for (int i = 0; i < names.length; i++) {
             final int index = i;
-            TextView tab = makeText(symbols[i] + "\n" + names[i], 10, Ui.MUTED, true);
+            TextView tab = makeText(symbols[i] + "\n" + names[i], 11, Ui.MUTED, true);
             tab.setGravity(Gravity.CENTER);
             tab.setLineSpacing(ui.dp(2), 1.0f);
-            tab.setPadding(ui.dp(2), ui.dp(6), ui.dp(2), ui.dp(6));
-            tab.setMinHeight(ui.dp(52));
-            tab.setContentDescription(names[i]);
+            tab.setPadding(ui.dp(5), ui.dp(7), ui.dp(5), ui.dp(7));
+            tab.setMinHeight(ui.dp(54));
+            tab.setContentDescription("فتح قسم " + names[i]);
+            tab.setFocusable(true);
             tab.setOnClickListener(v -> open(index));
             tabs[i] = tab;
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT, 1);
-            p.setMargins(ui.dp(2), 0, ui.dp(2), 0);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(ui.dp(76),
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            p.setMargins(ui.dp(3), 0, ui.dp(3), 0);
             nav.addView(tab, p);
         }
-        screen.addView(nav);
+        navScroll.addView(nav);
+        screen.addView(navScroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         for (Page page : pages) {
             page.root.setPadding(ui.dp(17), ui.dp(17), ui.dp(17), ui.dp(28));
@@ -139,6 +148,8 @@ public class MainActivity extends Activity {
         ramSummary.setBackground(ring);
         ramSummary.setElevation(ui.dp(5));
         ramSummary.setOnClickListener(v -> open(4));
+        ramSummary.setFocusable(true);
+        ramSummary.setContentDescription("ملخص ذاكرة RAM. اضغط لفتح مركز التنظيف.");
         LinearLayout.LayoutParams circleParams = new LinearLayout.LayoutParams(ui.dp(204), ui.dp(204));
         circleParams.gravity = Gravity.CENTER_HORIZONTAL;
         circleParams.topMargin = ui.dp(12);
@@ -225,9 +236,23 @@ public class MainActivity extends Activity {
         for (int i = 0; i < tabs.length; i++) {
             boolean selected = i == current;
             tabs[i].setTextColor(selected ? Ui.BLUE : Ui.MUTED);
-            tabs[i].setBackground(ui.rounded(selected ? Color.rgb(20, 63, 57) : Color.rgb(30, 30, 32), 13));
+            tabs[i].setBackground(ui.rounded(selected ? Color.rgb(13, 66, 83) : Color.rgb(24, 29, 42), 13));
+            tabs[i].setSelected(selected);
         }
         scroll.removeAllViews();
+        if (navScroll != null && current > 0) {
+            final int selectedIndex = current;
+            navScroll.post(() -> {
+                if (selectedIndex < tabs.length) {
+                    int left = tabs[selectedIndex].getLeft();
+                    int right = tabs[selectedIndex].getRight();
+                    int visibleLeft = navScroll.getScrollX();
+                    int visibleRight = visibleLeft + navScroll.getWidth();
+                    if (left < visibleLeft) navScroll.smoothScrollTo(left, 0);
+                    else if (right > visibleRight) navScroll.smoothScrollTo(right - navScroll.getWidth(), 0);
+                }
+            });
+        }
         if (current == 0) {
             scroll.addView(dashboard);
         } else {
