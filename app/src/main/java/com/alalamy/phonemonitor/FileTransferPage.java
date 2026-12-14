@@ -58,7 +58,7 @@ import java.util.Map;
 
 /** Direct, user-approved peer-to-peer file transfer over Wi-Fi Direct only. */
 public class FileTransferPage {
-    private static final int PICK_SEND = 7101, PICK_SAVE = 7105;
+    private static final int PICK_SEND = 7101, PICK_SAVE = 7105, REQUEST_CAMERA_QR = 7113;
     private static final int PORT = 8988;
     private static final String QR_PREFIX = "ALALAMY-WIFI-DIRECT:";
     private String pendingQrDeviceAddress;
@@ -239,7 +239,7 @@ public class FileTransferPage {
         progressText = addText(pageContent, "جاهز للاتصال", 12, 0xff9aaabe, false);
         addText(pageContent, "اختر طريقة النقل", 17, Color.WHITE, true);
         addFeatureCard("إرسال الملفات", "افتح قارئ QR وامسح رمز هاتف الاستقبال",
-                0xff267dca, 0xff174b91, "▦", () -> startQrScanner());
+                0xff267dca, 0xff174b91, "▦", () -> startSendFlow("all"));
         addFeatureCard("استقبال الملفات", "أنشئ رمز QR ليقوم الهاتف الآخر بمسحه",
                 0xff087f78, 0xff07534f, "▣", () -> startWifiServerIfOwner());
         addText(pageContent, "أجهزة الاستقبال القريبة", 17, Color.WHITE, true);
@@ -444,16 +444,25 @@ public class FileTransferPage {
 
     private void startQrScanner() {
         manualDisconnect = false;
+        if (Build.VERSION.SDK_INT >= 23
+                && activity.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            setStatus("مطلوب السماح بالكاميرا لفتح قارئ رمز QR.");
+            activity.requestPermissions(new String[]{Manifest.permission.CAMERA}, REQUEST_CAMERA_QR);
+            return;
+        }
         try {
             com.google.zxing.integration.android.IntentIntegrator integrator =
                     new com.google.zxing.integration.android.IntentIntegrator(activity);
+            integrator.setCaptureActivity(com.journeyapps.barcodescanner.CaptureActivity.class);
             integrator.setDesiredBarcodeFormats(com.google.zxing.integration.android.IntentIntegrator.QR_CODE);
             integrator.setPrompt("وجّه الكاميرا إلى رمز الاستقبال في الهاتف الآخر");
             integrator.setBeepEnabled(false);
             integrator.setOrientationLocked(true);
             integrator.initiateScan();
         } catch (Exception e) {
-            setStatus("تعذر فتح قارئ QR: " + (e.getMessage() == null ? "خطأ بالكاميرا" : e.getMessage()));
+            setStatus("لم يتم فتح قارئ QR. تأكد من السماح بالكاميرا ثم أعد المحاولة: "
+                    + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
+            android.util.Log.e("ALALAMY_QR", "Unable to launch QR scanner", e);
         }
     }
 
@@ -675,6 +684,13 @@ public class FileTransferPage {
     }
 
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == REQUEST_CAMERA_QR) {
+            boolean granted = grantResults != null && grantResults.length > 0
+                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            if (granted) startQrScanner();
+            else setStatus("لم تسمح باستخدام الكاميرا؛ قارئ QR لم يبدأ. يمكنك السماح بها من إعدادات التطبيق.");
+            return;
+        }
         if (requestCode != 7110 && requestCode != 7112) return;
         boolean granted = grantResults != null && grantResults.length > 0;
         if (granted) for (int result : grantResults) granted &= result == PackageManager.PERMISSION_GRANTED;
