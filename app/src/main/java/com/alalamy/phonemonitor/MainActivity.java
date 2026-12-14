@@ -26,8 +26,8 @@ public class MainActivity extends Activity {
     private TextView ramSummary;
     private int current;
 
-    private final String[] names = {"الرئيسية", "الجهاز", "الشبكة", "الاستهلاك", "التنظيف", "التشخيص", "الاختبارات", "سماعات"};
-    private final String[] iconTypes = {"home", "device", "network", "usage", "cleaner", "diagnostics", "tests", "earbuds"};
+    private final String[] names = {"الرئيسية", "الجهاز", "الشبكة", "الاستهلاك", "التنظيف", "التشخيص", "الاختبارات", "سماعات", "أمان Wi-Fi"};
+    private final String[] iconTypes = {"home", "device", "network", "usage", "cleaner", "diagnostics", "tests", "earbuds", "wifi-security"};
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -37,8 +37,8 @@ public class MainActivity extends Activity {
         ui = new Ui(this);
         pages = new Page[] {
                 new StatusPage(this), new NetworkPage(this),
-                new UsagePage(this), new CleanerPage(this), new DiagnosticsPage(this), new TestsPage(this), new BluetoothPage(this) };
-        if (state != null) current = Math.max(0, Math.min(7, state.getInt("tab", 0)));
+                new UsagePage(this), new CleanerPage(this), new DiagnosticsPage(this), new TestsPage(this), new BluetoothPage(this), new WifiSecurityPage(this) };
+        if (state != null) current = Math.max(0, Math.min(8, state.getInt("tab", 0)));
         buildScreen();
     }
 
@@ -173,7 +173,8 @@ public class MainActivity extends Activity {
                 {"حالة البطارية", "مستوى الشحن ودرجة الحرارة", "battery", "#008C83", "1"},
                 {"تشخيص الهاتف", "مواصفات تفصيلية وتقرير قابل للمشاركة", "diagnostics", "#00A6A6", "5"},
                 {"اختبارات المكونات", "الشاشة واللمس والمستشعرات والكاميرات", "tests", "#5B63D8", "6"},
-                {"سماعات AirPods", "التعرّف على السماعات المقترنة", "earbuds", "#7656D6", "7"}
+                {"سماعات AirPods", "التعرّف على السماعات المقترنة", "earbuds", "#7656D6", "7"},
+                {"أمان Wi-Fi", "فحص الاتصال وإرشادات حماية الراوتر", "wifi-security", "#168FE5", "8"}
         };
         for (int i = 0; i < items.length; i++) {
             if (i % 2 == 0) {
@@ -278,8 +279,18 @@ public class MainActivity extends Activity {
         if (ramSummary == null) return;
         ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
         if (manager == null) {
-            ramSummary.setText("RAM\n" + percent + "% مستخدم\n"
-                + Ui.size(used) + " مستخدم\n" + Ui.size(available) + " متاح");
+            ramSummary.setText("RAM\\nتعذرت قراءة الذاكرة");
+            ramSummary.setContentDescription("تعذرت قراءة معلومات الذاكرة");
+            return;
+        }
+        ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
+        manager.getMemoryInfo(info);
+        long total = info.totalMem;
+        long available = info.availMem;
+        long used = Math.max(0L, total - available);
+        int percent = total > 0 ? (int) Math.min(100, (used * 100L) / total) : 0;
+        ramSummary.setText("RAM\\n" + percent + "% مستخدم\\n"
+                + Ui.size(used) + " مستخدم\\n" + Ui.size(available) + " متاح");
         ramSummary.setContentDescription("استخدام الذاكرة " + percent + " بالمئة. "
                 + Ui.size(used) + " مستخدم و" + Ui.size(available) + " متاح");
     }
