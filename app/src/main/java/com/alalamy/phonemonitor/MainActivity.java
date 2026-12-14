@@ -136,7 +136,7 @@ public class MainActivity extends Activity {
         content.addView(toolsTitle, tp);
         addToolGrid(content);
 
-        TextView footer = label("ALALAMY PHONE CARE • فخرى العالمى • الإصدار 1.6.0", 11,
+        TextView footer = label("ALALAMY PHONE CARE • فخرى العالمى • الإصدار 1.7.0", 11,
                 muted, false);
         footer.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams fp = matchWrap();
@@ -172,6 +172,8 @@ public class MainActivity extends Activity {
                 Color.rgb(0, 220, 220), () -> new GuardPage(this).show());
         addSingleToolRow(page, "phone", "حالة الهاتف", "تفاصيل الجهاز والبطارية",
                 Color.rgb(0, 190, 170), this::showDeviceStatus);
+        addSingleToolRow(page, "battery", "تشخيص البطارية", "الحرارة والجهد والتيار وحالة الشحن",
+                Color.rgb(245, 125, 45), () -> new BatteryDiagnosticsPage(this).show());
     }
 
     private void addToolRow(LinearLayout page,
