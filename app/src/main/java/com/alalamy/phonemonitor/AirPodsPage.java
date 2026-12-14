@@ -31,5 +31,5 @@ public final class AirPodsPage{
  public void onRequestPermissionsResult(int c,String[] p,int[] g){if(c!=REQ)return;boolean ok=g.length>0;for(int x:g)ok&=x==PackageManager.PERMISSION_GRANTED;if(ok)bonded();else if(status!=null)status.setText("لم تُمنح صلاحيات الأجهزة القريبة");}
  private TextView t(String s,int size,int color){TextView v=new TextView(a);v.setText(s);v.setTextSize(size);v.setTextColor(color);v.setGravity(Gravity.RIGHT);v.setLineSpacing(dp(3),1);return v;}
  private int dp(int n){return Math.round(n*a.getResources().getDisplayMetrics().density);}
- private void stop(){h.removeCallbacksAndMessages(null);if(scanner!=null&&cb!=null)try{scanner.stopScan(cb);}catch(Exception ignored){}scanner=null;cb=null;}
+ private void stop(){h.removeCallbacksAndMessages(null);if(scanner!=null&&cb!=null)try{scanner.stopScan(cb);}catch(Exception ignored){}scanner=null;cb=null;if(gatt!=null){try{gatt.disconnect();}catch(Exception ignored){}try{gatt.close();}catch(Exception ignored){}gatt=null;}}
 }
