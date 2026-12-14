@@ -289,5 +289,6 @@ public class MainActivity extends Activity {
     @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
         super.onRequestPermissionsResult(code, permissions, results);
         if (code == REQUEST_STORAGE && pages != null && current > 0) pages[current - 1].show();
+        if (code == 200 && pages != null && current == 7) pages[6].show();
     }
 }
