@@ -4,10 +4,6 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
-import android.bluetooth.BluetoothServerSocket;
-import android.bluetooth.BluetoothSocket;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -62,13 +58,12 @@ import java.util.Map;
 
 /** Direct, user-approved peer-to-peer file transfer over Wi-Fi Direct only. */
 public class FileTransferPage {
-    private static final int PICK_SEND = 7101, PICK_SAVE = 7105, ENABLE_BT = 7104;
+    private static final int PICK_SEND = 7101, PICK_SAVE = 7105;
     private static final int PORT = 8988;
     private static final String QR_PREFIX = "ALALAMY-WIFI-DIRECT:";
     private String pendingQrDeviceAddress;
     private boolean waitingForQrPeer;
     private volatile boolean receiverQrRequested;
-    private static final UUID BT_UUID = UUID.fromString("7a4f1c20-4d7b-4e3d-9c62-5d11b8d4a921");
     private final Activity activity;
     private final Handler main = new Handler(Looper.getMainLooper());
     private Dialog dialog;
@@ -76,18 +71,15 @@ public class FileTransferPage {
     private LinearLayout deviceList;
     private WifiP2pManager wifiManager;
     private WifiP2pManager.Channel wifiChannel;
-    private BroadcastReceiver wifiReceiver, btReceiver;
-    private boolean wifiReceiverRegistered, btReceiverRegistered;
+    private BroadcastReceiver wifiReceiver;
+    private boolean wifiReceiverRegistered;
     private final ArrayList<WifiP2pDevice> wifiPeers = new ArrayList<>();
-    private final ArrayList<BluetoothDevice> bluetoothPeers = new ArrayList<>();
-    private BluetoothAdapter bluetooth;
     private volatile Socket activeSocket;
-    private volatile BluetoothSocket activeBluetoothSocket;
+    private volatile boolean tcpConnecting;
+    private volatile boolean qrConnectInProgress;
     private volatile boolean closed;
     private volatile boolean manualDisconnect;
     private Thread serverThread;
-    private Thread bluetoothServerThread;
-    private BluetoothServerSocket listeningBluetoothServer;
     private java.net.ServerSocket listeningTcpServer;
     private File receivedTemp;
     private String receivedName;
@@ -224,7 +216,7 @@ public class FileTransferPage {
         choice.setFocusable(true);
         choice.setOnClickListener(v -> {
             chooser.dismiss();
-            if (activeSocket == null && activeBluetoothSocket == null) {
+            if (activeSocket == null) {
                 showTransferWorkspace();
                 setStatus("اتصل بالهاتف الآخر أولاً، ثم اختر نوع البيانات مرة أخرى");
                 return;
@@ -350,6 +342,18 @@ public class FileTransferPage {
         wifiPeers.clear();
         wifiPeers.addAll(list.getDeviceList());
         refreshDevices();
+        if (waitingForQrPeer && !qrConnectInProgress && pendingQrDeviceAddress != null) {
+            for (WifiP2pDevice peer : wifiPeers) {
+                if (pendingQrDeviceAddress.equalsIgnoreCase(peer.deviceAddress)) {
+                    waitingForQrPeer = false;
+                    qrConnectInProgress = true;
+                    setStatus("تم العثور على هاتف الاستقبال من رمز QR؛ جارٍ طلب الاتصال…");
+                    connectWifi(peer);
+                    return;
+                }
+            }
+            setStatus("تمت قراءة QR؛ جارٍ انتظار ظهور هاتف الاستقبال في Wi-Fi Direct…");
+        }
     }
 
     private void onWifiConnection(WifiP2pInfo info) {
@@ -362,8 +366,12 @@ public class FileTransferPage {
             setStatus("متصل عبر Wi-Fi Direct • هذا الهاتف يستقبل ويمكن إعادة الاتصال به.");
             startTcpServer();
         } else if (info.groupOwnerAddress != null) {
+            pendingQrDeviceAddress = null;
+            waitingForQrPeer = false;
+            qrConnectInProgress = false;
             setStatus("متصل عبر Wi-Fi Direct • جارٍ فتح قناة النقل");
-            if (activeSocket == null || activeSocket.isClosed()) connectTcpClient(info.groupOwnerAddress.getHostAddress());
+            if ((activeSocket == null || activeSocket.isClosed()) && !tcpConnecting)
+                connectTcpClient(info.groupOwnerAddress.getHostAddress());
         }
     }
 
@@ -497,6 +505,7 @@ public class FileTransferPage {
         }
         pendingQrDeviceAddress = address;
         waitingForQrPeer = true;
+        qrConnectInProgress = false;
         setStatus("تمت قراءة رمز الاستقبال. جارٍ البحث عن الهاتف المطابق عبر Wi-Fi Direct…");
         startWifiDiscovery();
     }
@@ -541,11 +550,30 @@ public class FileTransferPage {
     }
 
     private void connectTcpClient(String host) {
+        if (tcpConnecting || (activeSocket != null && activeSocket.isConnected() && !activeSocket.isClosed())) return;
+        tcpConnecting = true;
         new Thread(() -> {
             Socket socket = null;
+            Exception lastError = null;
             try {
-                socket = new Socket();
-                socket.connect(new InetSocketAddress(host, PORT), 12000);
+                for (int attempt = 1; attempt <= 8 && !closed && !manualDisconnect; attempt++) {
+                    socket = new Socket();
+                    try {
+                        socket.connect(new InetSocketAddress(host, PORT), 4000);
+                        lastError = null;
+                        break;
+                    } catch (Exception e) {
+                        lastError = e;
+                        try { socket.close(); } catch (Exception ignored) { }
+                        socket = null;
+                        if (attempt < 8) try { Thread.sleep(900); }
+                        catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); break; }
+                    }
+                }
+                if (socket == null || !socket.isConnected()) {
+                    if (lastError != null) throw lastError;
+                    throw new java.io.IOException("لم يستجب خادم الاستقبال");
+                }
                 configureSocket(socket);
                 manualDisconnect = false;
                 activeSocket = socket;
@@ -553,149 +581,14 @@ public class FileTransferPage {
                 openPendingSend(pendingSendCategory);
                 receiveFrom(socket.getInputStream());
             } catch (Exception e) {
-                if (!manualDisconnect) setStatus("تعذر فتح قناة Wi-Fi Direct: " + (e.getMessage() == null ? "خطأ اتصال" : e.getMessage()));
+                if (!manualDisconnect && !closed)
+                    setStatus("تعذر فتح قناة Wi-Fi Direct بعد عدة محاولات: " + (e.getMessage() == null ? "خطأ اتصال" : e.getMessage()));
             } finally {
+                tcpConnecting = false;
                 try { if (socket != null) socket.close(); } catch (Exception ignored) { }
                 if (activeSocket == socket) activeSocket = null;
             }
         }, "alalamy-wifi-client").start();
-    }
-
-    private void setupBluetoothReceiver() {
-        bluetooth = BluetoothAdapter.getDefaultAdapter();
-        if (bluetooth == null) { setStatus("Bluetooth غير مدعوم"); return; }
-        btReceiver = new BroadcastReceiver() {
-            @Override public void onReceive(Context context, Intent intent) {
-                if (BluetoothDevice.ACTION_FOUND.equals(intent.getAction())) {
-                    BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
-                    if (device != null && !containsBt(device)) { bluetoothPeers.add(device); refreshDevices(); }
-                } else if (BluetoothAdapter.ACTION_DISCOVERY_FINISHED.equals(intent.getAction())) {
-                    setStatus("انتهى البحث عن أجهزة Bluetooth");
-                }
-            }
-        };
-        IntentFilter filter = new IntentFilter(BluetoothDevice.ACTION_FOUND);
-        filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED);
-        try {
-            if (Build.VERSION.SDK_INT >= 33) activity.registerReceiver(btReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-            else activity.registerReceiver(btReceiver, filter);
-            btReceiverRegistered = true;
-        } catch (Exception ignored) { }
-    }
-
-    private boolean hasBtScanPermission() {
-        if (Build.VERSION.SDK_INT >= 31) {
-            return activity.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED
-                    && activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
-        }
-        return Build.VERSION.SDK_INT < 23
-                || activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
-    }
-
-    private boolean hasBtServerPermission() {
-        return Build.VERSION.SDK_INT < 31
-                || (activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED
-                && activity.checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE) == PackageManager.PERMISSION_GRANTED);
-    }
-
-    private void startBluetoothDiscovery() {
-        if (bluetooth == null) { setStatus("Bluetooth غير متاح"); return; }
-        if (!hasBtScanPermission()) {
-            if (Build.VERSION.SDK_INT >= 31) {
-                pendingPermissionAction = 2;
-                activity.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}, 7111);
-            } else {
-                pendingPermissionAction = 2;
-                activity.requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, 7111);
-            }
-            setStatus("اسمح بصلاحية Bluetooth أو الموقع المطلوبة لإصدار Android ثم اضغط البحث مرة أخرى");
-            return;
-        }
-        if (!bluetooth.isEnabled()) {
-            pendingPermissionAction = 2;
-            activity.startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), ENABLE_BT);
-            return;
-        }
-        bluetoothPeers.clear();
-        try {
-            bluetoothPeers.addAll(bluetooth.getBondedDevices());
-            if (bluetooth.isDiscovering()) bluetooth.cancelDiscovery();
-            bluetooth.startDiscovery();
-            setStatus("جارٍ البحث عن أجهزة Bluetooth. اختر جهازًا من القائمة.");
-            refreshDevices();
-        } catch (SecurityException e) { setStatus("صلاحية Bluetooth غير متاحة"); }
-    }
-
-    private boolean containsBt(BluetoothDevice candidate) {
-        for (BluetoothDevice d : bluetoothPeers) if (d.getAddress().equals(candidate.getAddress())) return true;
-        return false;
-    }
-
-    private void startBluetoothServer() {
-        if (bluetooth == null) { setStatus("Bluetooth غير مدعوم"); return; }
-        if (!hasBtServerPermission()) {
-            pendingPermissionAction = 3;
-            activity.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_ADVERTISE}, 7111);
-            setStatus("اسمح بصلاحية Bluetooth ثم اضغط استقبال مرة أخرى");
-            return;
-        }
-        if (!bluetooth.isEnabled()) {
-            pendingPermissionAction = 3;
-            activity.startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), ENABLE_BT);
-            return;
-        }
-        Intent discoverable = new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE);
-        discoverable.putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300);
-        activity.startActivity(discoverable);
-        if (bluetoothServerThread != null && bluetoothServerThread.isAlive()) {
-            setStatus("استقبال Bluetooth يعمل بالفعل وجاهز لاتصال جديد.");
-            return;
-        }
-        bluetoothServerThread = new Thread(() -> {
-            try (BluetoothServerSocket server = bluetooth.listenUsingRfcommWithServiceRecord("ALALAMY Phone Transfer", BT_UUID)) {
-                listeningBluetoothServer = server;
-                setStatus("Bluetooth جاهز؛ يمكن استقبال اتصال جديد بعد كل عملية نقل.");
-                while (!closed) {
-                    BluetoothSocket socket = null;
-                    try {
-                        socket = server.accept();
-                        manualDisconnect = false;
-                        activeBluetoothSocket = socket;
-                        setStatus("تم الاتصال عبر Bluetooth");
-                        openPendingSend(pendingSendCategory);
-                        receiveFrom(socket.getInputStream());
-                    } catch (Exception connectionError) {
-                        if (!closed) setStatus("انتهى اتصال Bluetooth؛ الاستقبال ما زال جاهزًا.");
-                    } finally {
-                        try { if (socket != null) socket.close(); } catch (Exception ignored) { }
-                        if (activeBluetoothSocket == socket) activeBluetoothSocket = null;
-                    }
-                }
-            } catch (Exception e) { if (!closed) setStatus("تعذر استقبال Bluetooth: " + e.getMessage()); }
-            finally { listeningBluetoothServer = null; bluetoothServerThread = null; }
-        }, "alalamy-bt-server");
-        bluetoothServerThread.start();
-    }
-
-    private void connectBluetooth(BluetoothDevice device) {
-        if (bluetooth.isDiscovering()) bluetooth.cancelDiscovery();
-        new Thread(() -> {
-            BluetoothSocket socket = null;
-            try {
-                socket = device.createRfcommSocketToServiceRecord(BT_UUID);
-                socket.connect();
-                manualDisconnect = false;
-                activeBluetoothSocket = socket;
-                setStatus("متصل عبر Bluetooth مع " + safeName(device));
-                openPendingSend(pendingSendCategory);
-                receiveFrom(socket.getInputStream());
-            } catch (Exception e) {
-                if (!manualDisconnect) setStatus("تعذر اتصال Bluetooth: " + (e.getMessage() == null ? "خطأ اتصال" : e.getMessage()));
-            } finally {
-                try { if (socket != null) socket.close(); } catch (Exception ignored) { }
-                if (activeBluetoothSocket == socket) activeBluetoothSocket = null;
-            }
-        }, "alalamy-bt-client").start();
     }
 
     private void refreshDevices() {
@@ -715,13 +608,17 @@ public class FileTransferPage {
         config.deviceAddress = device.deviceAddress;
         setStatus("جارٍ الاتصال بـ " + device.deviceName);
         wifiManager.connect(wifiChannel, config, new WifiP2pManager.ActionListener() {
-            public void onSuccess() { setStatus("طلب الاتصال أُرسل. وافق على الهاتف الآخر إذا طُلب."); }
-            public void onFailure(int reason) { setStatus("فشل الاتصال. أعد البحث وحاول مرة أخرى."); }
+            public void onSuccess() { setStatus("طلب الاتصال أُرسل. انتظر اكتمال اتصال Wi-Fi Direct…"); }
+            public void onFailure(int reason) {
+                qrConnectInProgress = false;
+                if (pendingQrDeviceAddress != null) waitingForQrPeer = true;
+                setStatus("فشل طلب الاتصال (رمز " + reason + "). أعد البحث وحاول مرة أخرى.");
+            }
         });
     }
 
     private void chooseFiles(String category) {
-        if (activeSocket == null && activeBluetoothSocket == null) {
+        if (activeSocket == null) {
             setStatus("اتصل بهاتف آخر أولًا قبل اختيار الملفات");
             return;
         }
@@ -747,19 +644,6 @@ public class FileTransferPage {
             }
             return;
         }
-        if (requestCode == ENABLE_BT) {
-            int resumeAction = pendingPermissionAction;
-            pendingPermissionAction = 0;
-            if (resultCode == Activity.RESULT_OK) {
-                setStatus("Bluetooth مفعّل. جارٍ استكمال العملية…");
-                if (resumeAction == 3) startBluetoothServer();
-                else if (resumeAction == 2 || pendingSendCategory != null) startBluetoothDiscovery();
-                else setStatus("Bluetooth مفعّل. يمكنك بدء البحث أو استقبال الملفات.");
-            } else {
-                setStatus("لم يتم تفعيل Bluetooth؛ لم يبدأ البحث أو الاستقبال.");
-            }
-            return;
-        }
         if (requestCode == PICK_SAVE) {
             if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) saveReceived(data.getData());
             else { if (receivedTemp != null) receivedTemp.delete(); receivedTemp = null; if (receiveDecision != null) receiveDecision.countDown(); }
@@ -773,7 +657,7 @@ public class FileTransferPage {
     }
 
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        if (requestCode != 7110 && requestCode != 7111 && requestCode != 7112) return;
+        if (requestCode != 7110 && requestCode != 7112) return;
         boolean granted = grantResults != null && grantResults.length > 0;
         if (granted) for (int result : grantResults) granted &= result == PackageManager.PERMISSION_GRANTED;
         int action = pendingPermissionAction;
@@ -783,14 +667,12 @@ public class FileTransferPage {
             return;
         }
         if (action == 1) startWifiDiscovery();
-        else if (action == 2) startBluetoothDiscovery();
-        else if (action == 3) startBluetoothServer();
         else if (action == 4) exportContacts();
         else if (action == 5) startCombinedDiscovery();
         else if (action == 6) startWifiServerIfOwner();
     }
     private void exportContacts() {
-        if (activeSocket == null && activeBluetoothSocket == null) {
+        if (activeSocket == null) {
             setStatus("اتصل بالهاتف الجديد أولًا");
             return;
         }
@@ -861,8 +743,8 @@ public class FileTransferPage {
     private void sendLocalFile(File file, String name) {
         try {
             long size = file.length();
-            OutputStream raw = activeBluetoothSocket != null && activeBluetoothSocket.isConnected()
-                    ? activeBluetoothSocket.getOutputStream() : activeSocket.getOutputStream();
+            if (activeSocket == null || !activeSocket.isConnected()) throw new java.io.IOException("انقطع اتصال Wi-Fi Direct");
+            OutputStream raw = activeSocket.getOutputStream();
             DataOutputStream out = new DataOutputStream(new BufferedOutputStream(raw, 262144));
             out.writeUTF(name); out.writeLong(size); out.flush();
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -904,10 +786,10 @@ public class FileTransferPage {
                     }
                     if (size < 0) throw new java.io.IOException("تعذر تحديد حجم الملف: " + name);
                     final String fileName = name;
-                    OutputStream raw = activeBluetoothSocket != null && activeBluetoothSocket.isConnected()
-                            ? activeBluetoothSocket.getOutputStream() : activeSocket.getOutputStream();
-                    if (activeSocket != null && activeSocket.isConnected()) configureSocket(activeSocket);
-                    if (activeBluetoothSocket != null && activeBluetoothSocket.isConnected()) { /* RFCOMM uses buffered streams below */ }
+                    if (activeSocket == null || !activeSocket.isConnected())
+                        throw new java.io.IOException("انقطع اتصال Wi-Fi Direct أثناء تجهيز الملفات");
+                    OutputStream raw = activeSocket.getOutputStream();
+                    configureSocket(activeSocket);
                     DataOutputStream out = new DataOutputStream(new BufferedOutputStream(raw, 262144));
                     out.writeUTF(name); out.writeLong(size); out.flush();
                     try (InputStream in = activity.getContentResolver().openInputStream(uri)) {
@@ -1043,11 +925,15 @@ public class FileTransferPage {
     private void disconnect() {
         manualDisconnect = true;
         Socket tcp = activeSocket;
-        BluetoothSocket bt = activeBluetoothSocket;
         try { if (tcp != null) tcp.close(); } catch (Exception ignored) {}
-        try { if (bt != null) bt.close(); } catch (Exception ignored) {}
         if (activeSocket == tcp) activeSocket = null;
-        if (activeBluetoothSocket == bt) activeBluetoothSocket = null;
+        receiverQrRequested = false;
+        pendingQrDeviceAddress = null;
+        waitingForQrPeer = false;
+        qrConnectInProgress = false;
+        java.net.ServerSocket server = listeningTcpServer;
+        try { if (server != null) server.close(); } catch (Exception ignored) {}
+        if (receiveDecision != null) receiveDecision.countDown();
         // A Wi-Fi Direct group is a real radio-level peer connection too.
         // Remove it only on this explicit user action, never after each file.
         if (wifiManager != null && wifiChannel != null && hasWifiPermission()) {
@@ -1064,21 +950,14 @@ public class FileTransferPage {
 
     private void cleanup() {
         closed=true;
-        try { if (listeningBluetoothServer != null) listeningBluetoothServer.close(); } catch (Exception ignored) {}
         try { if (listeningTcpServer != null) listeningTcpServer.close(); } catch (Exception ignored) {}
         disconnect();
-        try { if (bluetooth != null && bluetooth.isDiscovering() && hasBtScanPermission()) bluetooth.cancelDiscovery(); } catch (Exception ignored) {}
         try { if (wifiReceiverRegistered) activity.unregisterReceiver(wifiReceiver); } catch (Exception ignored) {}
-        try { if (btReceiverRegistered) activity.unregisterReceiver(btReceiver); } catch (Exception ignored) {}
-        wifiReceiverRegistered=false; btReceiverRegistered=false;
+        wifiReceiverRegistered=false;
         if (receivedTemp != null) { receivedTemp.delete(); receivedTemp=null; }
         if (receiveDecision != null) receiveDecision.countDown();
     }
 
-    private String safeName(BluetoothDevice d) {
-        try { String n=d.getName(); return n==null?"جهاز Bluetooth":n; }
-        catch (SecurityException e) { return "جهاز Bluetooth"; }
-    }
     private String human(long bytes) {
         if(bytes<1024) return bytes+" B";
         if(bytes<1024*1024) return String.format("%.1f KB",bytes/1024.0);
