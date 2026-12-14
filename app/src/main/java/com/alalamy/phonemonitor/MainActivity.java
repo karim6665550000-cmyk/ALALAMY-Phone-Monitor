@@ -291,44 +291,6 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    private void addMetricRow(String t1, String v1, String d1, String t2, String v2, String d2) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.addView(metricCard(t1, v1, d1), new LinearLayout.LayoutParams(0, dp(126), 1));
-        View gap = new View(this);
-        row.addView(gap, new LinearLayout.LayoutParams(dp(10), 1));
-        row.addView(metricCard(t2, v2, d2), new LinearLayout.LayoutParams(0, dp(126), 1));
-        LinearLayout.LayoutParams p = matchWrap();
-        p.bottomMargin = dp(10);
-        metrics.addView(row, p);
-    }
-
-    private View metricCard(String title, String value, String detail) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setGravity(Gravity.RIGHT);
-        card.setPadding(dp(13), dp(13), dp(13), dp(12));
-        card.setBackground(rounded(panel, 18));
-        TextView t = label(title, 12, muted, true);
-        t.setGravity(Gravity.RIGHT);
-        TextView v = label(value, 17, white, true);
-        v.setGravity(Gravity.RIGHT);
-        v.setMaxLines(2);
-        v.setTextSize(value.length() > 19 ? 13 : 17);
-        TextView d = label(detail, 10, accent, false);
-        d.setGravity(Gravity.RIGHT);
-        d.setMaxLines(2);
-        card.addView(t);
-        LinearLayout.LayoutParams vp = matchWrap();
-        vp.topMargin = dp(8);
-        card.addView(v, vp);
-        LinearLayout.LayoutParams dp = matchWrap();
-        dp.topMargin = dp(4);
-        card.addView(d, dp);
-        return card;
-    }
-
     private void addAction(LinearLayout page, String title, String detail, String action,
                            int color, Runnable click) {
         LinearLayout row = new LinearLayout(this);
