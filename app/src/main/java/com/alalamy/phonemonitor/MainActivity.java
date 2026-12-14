@@ -100,7 +100,7 @@ public class MainActivity extends Activity {
         tabs = new TextView[names.length];
         for (int i = 0; i < names.length; i++) {
             final int index = i;
-            TextView tab = makeText(symbols[i] + "\n" + names[i], 11, Ui.MUTED, true);
+            TextView tab = makeText(names[i], 11, Ui.MUTED, true);\n            FeatureIconDrawable tabIcon = new FeatureIconDrawable(iconTypes[i], Ui.BLUE);\n            tabIcon.setBounds(0, 0, ui.dp(23), ui.dp(23));\n            tab.setCompoundDrawables(null, tabIcon, null, null);\n            tab.setCompoundDrawablePadding(ui.dp(3));
             tab.setGravity(Gravity.CENTER);
             tab.setLineSpacing(ui.dp(2), 1.0f);
             tab.setPadding(ui.dp(5), ui.dp(7), ui.dp(5), ui.dp(7));
