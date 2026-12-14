@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -51,6 +52,12 @@ final class BatteryDiagnosticsPage {
         LinearLayout.LayoutParams bp = match();
         bp.topMargin = dp(12);
         root.addView(refresh, bp);
+
+        Button share = button("مشاركة تقرير البطارية");
+        share.setOnClickListener(v -> shareReport());
+        LinearLayout.LayoutParams shareParams = match();
+        shareParams.topMargin = dp(8);
+        root.addView(share, shareParams);
 
         Button settings = button("فتح إعدادات البطارية");
         settings.setOnClickListener(v -> {
@@ -128,6 +135,19 @@ final class BatteryDiagnosticsPage {
                 .append("\n\nآخر تحديث: ").append(java.text.DateFormat.getTimeInstance().format(new java.util.Date()))
                 .append("\n\nتنبيه: قراءة الحرارة والجهد والتيار لحظية، ولا تثبت وحدها سلامة البطارية أو سعتها الفعلية.");
         report.setText(out.toString());
+    }
+
+    private void shareReport() {
+        if (report == null || report.getText().length() == 0) {
+            refresh();
+        }
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, "تقرير البطارية - العالمي");
+        send.putExtra(Intent.EXTRA_TEXT, "فخرى العالمى • تشخيص البطارية\\n\\n" + report.getText());
+        try {
+            activity.startActivity(Intent.createChooser(send, "مشاركة تقرير البطارية"));
+        } catch (Exception ignored) { }
     }
 
     private String statusName(int value) {
