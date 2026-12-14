@@ -29,7 +29,12 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
-import java.util.Locale;\nimport java.io.InputStream;\nimport java.io.OutputStream;\nimport java.io.IOException;\nimport android.database.Cursor;\nimport android.net.Uri;\nimport android.provider.OpenableColumns;
+import java.util.Locale;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.io.IOException;
+import android.net.Uri;
+import android.provider.OpenableColumns;
 
 public class MainActivity extends Activity {\n    private Uri pendingIncomingFile;\n    private static final int SAVE_INCOMING_FILE = 7102;
     private final int bg = Color.rgb(7, 11, 19);
