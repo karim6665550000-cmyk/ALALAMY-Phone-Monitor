@@ -43,8 +43,7 @@ final class NextGenDashboard {
         hg.setCornerRadius(dp(24)); hg.setStroke(dp(1),Color.rgb(36,111,125)); hero.setBackground(hg);
         LinearLayout.LayoutParams hp=match(); hp.topMargin=dp(22); root.addView(hero,hp);
         TextView over=text("SMART DEVICE SUITE",10,cyan,true); hero.addView(over);
-        TextView title=text("كل أدوات هاتفك.
-بتجربة جديدة تمامًا.",24,white,true); LinearLayout.LayoutParams tp=match();tp.topMargin=dp(9);hero.addView(title,tp);
+        TextView title=text("كل أدوات هاتفك.\nبتجربة جديدة تمامًا.",24,white,true); LinearLayout.LayoutParams tp=match();tp.topMargin=dp(9);hero.addView(title,tp);
         TextView desc=text("أدوات مستقلة للفحص والتنظيف والاتصال ونقل الملفات، مع توضيح حالة كل عملية.",12,Color.rgb(188,208,226),false);
         LinearLayout.LayoutParams descParams=match();descParams.topMargin=dp(8);hero.addView(desc,descParams);
         TextView status=text("●  النظام جاهز لبدء الفحص",11,cyan,true); LinearLayout.LayoutParams st=match();st.topMargin=dp(15);hero.addView(status,st);
