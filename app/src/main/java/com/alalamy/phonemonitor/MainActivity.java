@@ -238,6 +238,8 @@ public class MainActivity extends Activity {
                 Color.rgb(0, 190, 210), () -> openFileTransfer());
         addSingleToolRow(page, "guard", "الحارس الذكي", "فحص الأمان والخصوصية",
                 Color.rgb(0, 220, 220), () -> new GuardPage(this).show());
+        addSingleToolRow(page, "airpods", "السماعات والأجهزة الصوتية", "كل الشركات • البطارية • التحكم بالوسائط",
+                Color.rgb(105, 190, 255), () -> { airPodsPage = new AirPodsPage(this); airPodsPage.show(); });
         addSingleToolRow(page, "phone", "حالة الهاتف", "تفاصيل الجهاز والبطارية",
                 Color.rgb(0, 190, 170), this::showDeviceStatus);
         addSingleToolRow(page, "battery", "تشخيص البطارية", "الحرارة والجهد والتيار وحالة الشحن",
