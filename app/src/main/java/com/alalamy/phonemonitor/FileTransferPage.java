@@ -503,6 +503,7 @@ public class FileTransferPage {
     private void startTcpServer() {
         if (serverThread != null && serverThread.isAlive()) {
             setStatus("خادم Wi-Fi Direct يعمل بالفعل وجاهز لاتصال جديد.");
+            if (receiverQrRequested && listeningTcpServer != null) showReceiverQrWhenReady();
             return;
         }
         serverThread = new Thread(() -> {
@@ -511,6 +512,7 @@ public class FileTransferPage {
                 server.bind(new InetSocketAddress(PORT));
                 listeningTcpServer = server;
                 setStatus("خادم Wi-Fi Direct جاهز؛ يمكن إعادة الاتصال وإرسال ملفات متعددة.");
+                if (receiverQrRequested) showReceiverQrWhenReady();
                 while (!closed && !server.isClosed()) {
                     Socket socket = null;
                     try {
