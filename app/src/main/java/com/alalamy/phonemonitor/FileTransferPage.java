@@ -786,5 +786,19 @@ public class FileTransferPage {
         TextView item=addText(deviceList,name+"   •   اتصال",13,Color.WHITE,true);
         item.setBackgroundColor(0xff172334); item.setOnClickListener(v -> action.run());
     }
+    private TextView label(String value, int size, int color, boolean bold) {
+        TextView t = new TextView(activity);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        t.setTypeface(android.graphics.Typeface.DEFAULT, bold ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        return t;
+    }
+
+    private LinearLayout.LayoutParams matchWrap() {
+        return new LinearLayout.LayoutParams(-1, -2);
+    }
+
     private int dp(int n) { return Math.round(n*activity.getResources().getDisplayMetrics().density); }
 }
