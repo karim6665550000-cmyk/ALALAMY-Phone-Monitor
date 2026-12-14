@@ -5,6 +5,8 @@ import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Environment;
 import android.os.StatFs;
 import android.provider.Settings;
@@ -12,53 +14,54 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import java.io.File;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
-/** أدوات تنظيف آمنة: تعرض المساحة القابلة للاسترداد داخل التطبيق فقط. */
+/** أدوات تنظيف آمنة، مع تنفيذ عمليات الملفات خارج واجهة المستخدم. */
 final class CleanerPage {
     private final Activity activity;
-    private final int bg = Color.rgb(17, 25, 39);
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final int bg = Color.rgb(10, 18, 30);
     private final int white = Color.rgb(241, 246, 253);
     private final int muted = Color.rgb(151, 166, 187);
-    private final int accent = Color.rgb(0, 190, 170);
+    private final int accent = Color.rgb(0, 210, 190);
     private TextView summary;
+    private Button scanButton;
+    private Button cleanButton;
+    private AlertDialog dialog;
+    private boolean closed;
 
-    CleanerPage(Activity activity) {
-        this.activity = activity;
-    }
+    CleanerPage(Activity activity) { this.activity = activity; }
 
     void show() {
         LinearLayout content = new LinearLayout(activity);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(18), dp(16), dp(18), dp(12));
+        content.setPadding(dp(18), dp(16), dp(18), dp(16));
         content.setBackgroundColor(bg);
 
-        TextView intro = text("فحص آمن للمساحة والذاكرة", 18, white, true);
+        TextView intro = text("فحص آمن للمساحة والذاكرة", 19, white, true);
         content.addView(intro);
-        TextView note = text("لن نحذف صورك أو ملفاتك الشخصية أو بيانات التطبيقات الأخرى. الحذف التلقائي يقتصر على ذاكرة التخزين المؤقت الخاصة بتطبيق العالمي.", 13, muted, false);
+
+        TextView note = text("يعرض التطبيق مساحة التخزين والملفات المؤقتة الخاصة به فقط. لن نحذف صورك أو فيديوهاتك أو مستنداتك أو بيانات التطبيقات الأخرى.", 13, muted, false);
         LinearLayout.LayoutParams np = params();
         np.topMargin = dp(8);
         content.addView(note, np);
 
-        summary = text("", 15, accent, true);
+        summary = text("جارٍ تجهيز الفحص...", 14, accent, true);
+        summary.setPadding(dp(14), dp(16), dp(14), dp(16));
+        summary.setGravity(Gravity.RIGHT);
+        summary.setBackground(panel());
         LinearLayout.LayoutParams sp = params();
         sp.topMargin = dp(16);
-        summary.setPadding(dp(12), dp(14), dp(12), dp(14));
-        summary.setBackground(roundBg());
         content.addView(summary, sp);
-        updateSummary();
 
-        addButton(content, "فحص الملفات المؤقتة", this::scanTemporaryFiles);
-        addButton(content, "تنظيف الملفات المؤقتة الخاصة بالتطبيق", () ->
-                new AlertDialog.Builder(activity)
-                        .setTitle("تأكيد التنظيف")
-                        .setMessage("سيتم حذف الملفات المؤقتة الخاصة بتطبيق العالمي فقط. لن يتم حذف الصور أو الفيديوهات أو المستندات أو بيانات التطبيقات الأخرى.")
-                        .setPositiveButton("تنظيف الآن", (dialog, which) -> clearOwnCache())
-                        .setNegativeButton("إلغاء", null)
-                        .show());
+        scanButton = addButton(content, "فحص الملفات المؤقتة", this::scanTemporaryFiles);
+        cleanButton = addButton(content, "تنظيف الملفات المؤقتة الخاصة بالتطبيق", this::confirmClean);
         addButton(content, "تحليل مساحة الهاتف", () -> openSetting(Settings.ACTION_INTERNAL_STORAGE_SETTINGS));
         addButton(content, "إدارة التطبيقات", () -> openSetting(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS));
         addButton(content, "إعدادات البطارية", () -> openSetting(Settings.ACTION_BATTERY_SAVER_SETTINGS));
@@ -67,70 +70,110 @@ final class CleanerPage {
         if (manager != null) {
             ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
             manager.getMemoryInfo(info);
-            double used = (info.totalMem - info.availMem) / 1073741824.0;
-            double total = info.totalMem / 1073741824.0;
             TextView ram = text(String.format(Locale.getDefault(),
-                    "استهلاك RAM الحالي: %.2f من %.2f GB  •  المتاح %.2f GB",
-                    used, total, info.availMem / 1073741824.0), 12, muted, false);
+                    "قراءة RAM عند فتح الشاشة: %.2f GB مستخدم • %.2f GB متاح من %.2f GB",
+                    Math.max(0, info.totalMem - info.availMem) / 1073741824.0,
+                    info.availMem / 1073741824.0, info.totalMem / 1073741824.0), 12, muted, false);
             LinearLayout.LayoutParams rp = params();
-            rp.topMargin = dp(10);
+            rp.topMargin = dp(12);
             content.addView(ram, rp);
         }
 
-        new AlertDialog.Builder(activity).setTitle("منظف الهاتف • العالمي")
-                .setView(content).setNegativeButton("إغلاق", null).show();
+        ScrollView scroll = new ScrollView(activity);
+        scroll.setFillViewport(true);
+        scroll.addView(content);
+        dialog = new AlertDialog.Builder(activity).setTitle("منظف الهاتف • العالمي")
+                .setView(scroll).setNegativeButton("إغلاق", null).create();
+        dialog.setOnDismissListener(d -> {
+            closed = true;
+            worker.shutdownNow();
+        });
+        dialog.show();
+        scanTemporaryFiles();
     }
 
     private void scanTemporaryFiles() {
-        if (summary == null) return;
-        summary.setText("جارٍ فحص الملفات المؤقتة ومساحة التخزين...");
-        Toast.makeText(activity, "بدأ فحص الملفات المؤقتة", Toast.LENGTH_SHORT).show();
-
-        Thread worker = new Thread(() -> {
-            long bytes = cacheBytes(activity.getCacheDir());
-            File[] external = activity.getExternalCacheDirs();
-            if (external != null) {
-                for (File dir : external) if (dir != null) bytes += cacheBytes(dir);
+        if (closed || summary == null || worker.isShutdown()) return;
+        setBusy(true, "جارٍ فحص الملفات المؤقتة ومساحة التخزين...");
+        worker.execute(() -> {
+            String result;
+            try {
+                long bytes = totalCacheBytes();
+                StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
+                long total = fs.getTotalBytes();
+                long free = fs.getAvailableBytes();
+                long used = Math.max(0, total - free);
+                result = "اكتمل الفحص ✓\n"
+                        + "التخزين المستخدم: " + format(used) + "\n"
+                        + "المساحة المتاحة: " + format(free) + "\n"
+                        + "إجمالي قسم البيانات: " + format(total) + "\n"
+                        + "الملفات المؤقتة الخاصة بالتطبيق: " + format(bytes) + "\n\n"
+                        + "ملاحظة: أندرويد لا يسمح للتطبيقات العادية بمسح ذاكرة التطبيقات الأخرى تلقائيًا.";
+            } catch (Exception e) {
+                result = "تعذر إكمال الفحص. حاول مرة أخرى.";
             }
-            StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
-            long free = fs.getAvailableBytes();
-            String result = "مساحة التخزين المتاحة: " + format(free)
-                    + "\\nملفات مؤقتة خاصة بالتطبيق: " + format(bytes)
-                    + "\\n\\nاكتمل الفحص. هذه الملفات تخص تطبيق العالمي فقط."
-                    + "\\nلا يستطيع التطبيق مسح ذاكرة التطبيقات الأخرى تلقائيًا.";
+            final String output = result;
             activity.runOnUiThread(() -> {
-                if (summary != null && !activity.isFinishing()) {
-                    summary.setText(result);
-                    Toast.makeText(activity, "اكتمل فحص الملفات المؤقتة", Toast.LENGTH_SHORT).show();
+                if (isVisible()) {
+                    summary.setText(output);
+                    setBusy(false, null);
                 }
             });
-        }, "AlAlamy-Cache-Scan");
-        worker.setDaemon(true);
-        worker.start();
+        });
     }
 
-    private void updateSummary() {
-        long bytes = cacheBytes(activity.getCacheDir());
-        File[] external = activity.getExternalCacheDirs();
-        if (external != null) {
-            for (File dir : external) if (dir != null) bytes += cacheBytes(dir);
-        }
-        StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
-        long free = fs.getAvailableBytes();
-        summary.setText("مساحة التخزين المتاحة: " + format(free)
-                + "\nملفات مؤقتة خاصة بالتطبيق: " + format(bytes)
-                + "\n\nملاحظة: أندرويد لا يسمح للتطبيقات العادية بمسح ذاكرة التطبيقات الأخرى تلقائيًا.");
+    private void confirmClean() {
+        if (closed || worker.isShutdown()) return;
+        new AlertDialog.Builder(activity)
+                .setTitle("تأكيد التنظيف")
+                .setMessage("سيتم حذف الملفات المؤقتة الخاصة بتطبيق العالمي فقط. لن يتم حذف الصور أو الفيديوهات أو المستندات أو بيانات التطبيقات الأخرى.")
+                .setPositiveButton("تنظيف الآن", (d, w) -> clearOwnCache())
+                .setNegativeButton("إلغاء", null)
+                .show();
     }
 
     private void clearOwnCache() {
-        long before = totalCacheBytes();
-        deleteChildren(activity.getCacheDir());
-        File[] external = activity.getExternalCacheDirs();
-        if (external != null) for (File dir : external) if (dir != null) deleteChildren(dir);
-        long after = totalCacheBytes();
-        updateSummary();
-        Toast.makeText(activity, "تم تنظيف ذاكرة التطبيق المؤقتة. المساحة المستردة تقريبًا "
-                + format(Math.max(0, before - after)), Toast.LENGTH_LONG).show();
+        if (closed || worker.isShutdown()) return;
+        setBusy(true, "جارٍ تنظيف ذاكرة التطبيق المؤقتة...");
+        worker.execute(() -> {
+            long reclaimed = 0;
+            boolean ok = true;
+            try {
+                long before = totalCacheBytes();
+                deleteChildren(activity.getCacheDir());
+                File[] external = activity.getExternalCacheDirs();
+                if (external != null) for (File dir : external) if (dir != null) deleteChildren(dir);
+                reclaimed = Math.max(0, before - totalCacheBytes());
+            } catch (Exception e) {
+                ok = false;
+            }
+            final long saved = reclaimed;
+            final boolean success = ok;
+            activity.runOnUiThread(() -> {
+                if (isVisible()) {
+                    setBusy(false, null);
+                    summary.setText(success
+                            ? "اكتمل التنظيف ✓\nالمساحة المستردة تقريبًا: " + format(saved)
+                                + "\nتم التعامل مع ذاكرة التطبيق المؤقتة فقط."
+                            : "انتهى التنظيف مع بعض الملفات التي تعذر حذفها. أعد الفحص لمعرفة الحجم الحالي.");
+                    Toast.makeText(activity, success ? "اكتمل تنظيف الملفات المؤقتة الخاصة بالتطبيق"
+                            : "تعذر حذف بعض الملفات المؤقتة", Toast.LENGTH_LONG).show();
+                }
+            });
+        });
+    }
+
+    private boolean isVisible() {
+        return !closed && !activity.isFinishing() && !activity.isDestroyed()
+                && dialog != null && dialog.isShowing();
+    }
+
+    private void setBusy(boolean busy, String message) {
+        if (message != null) summary.setText(message);
+        if (scanButton != null) scanButton.setEnabled(!busy);
+        if (cleanButton != null) cleanButton.setEnabled(!busy);
+        if (scanButton != null) scanButton.setAlpha(busy ? 0.55f : 1f);
+        if (cleanButton != null) cleanButton.setAlpha(busy ? 0.55f : 1f);
     }
 
     private long totalCacheBytes() {
@@ -161,7 +204,6 @@ final class CleanerPage {
             File[] children = file.listFiles();
             if (children != null) for (File child : children) deleteRecursively(child);
         }
-        // Cache is disposable by Android's contract; never target user Documents/Media.
         try { file.delete(); } catch (SecurityException ignored) { }
     }
 
@@ -175,14 +217,15 @@ final class CleanerPage {
         }
     }
 
-    private void addButton(LinearLayout parent, String title, Runnable action) {
+    private Button addButton(LinearLayout parent, String title, Runnable action) {
         Button button = new Button(activity);
         button.setText(title);
         button.setTextColor(white);
         button.setAllCaps(false);
         button.setTextSize(14);
+        button.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         button.setPadding(dp(12), dp(12), dp(12), dp(12));
-        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+        GradientDrawable shape = new GradientDrawable();
         shape.setColor(Color.rgb(22, 34, 52));
         shape.setCornerRadius(dp(14));
         shape.setStroke(dp(1), Color.rgb(42, 62, 86));
@@ -191,6 +234,7 @@ final class CleanerPage {
         LinearLayout.LayoutParams p = params();
         p.topMargin = dp(9);
         parent.addView(button, p);
+        return button;
     }
 
     private TextView text(String value, int size, int color, boolean bold) {
@@ -199,21 +243,20 @@ final class CleanerPage {
         view.setTextSize(size);
         view.setTextColor(color);
         view.setGravity(Gravity.RIGHT);
-        view.setTypeface(android.graphics.Typeface.create("sans-serif",
-                bold ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL));
+        view.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
         return view;
     }
 
-    private android.graphics.drawable.GradientDrawable roundBg() {
-        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+    private GradientDrawable panel() {
+        GradientDrawable d = new GradientDrawable();
         d.setColor(Color.rgb(22, 34, 52));
         d.setCornerRadius(dp(16));
+        d.setStroke(dp(1), Color.rgb(37, 68, 89));
         return d;
     }
 
     private LinearLayout.LayoutParams params() {
-        return new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT);
+        return new LinearLayout.LayoutParams(-1, -2);
     }
 
     private int dp(int value) {
