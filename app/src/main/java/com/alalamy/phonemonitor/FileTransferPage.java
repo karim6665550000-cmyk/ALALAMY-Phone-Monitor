@@ -452,8 +452,9 @@ public class FileTransferPage {
 
     private void connectTcpClient(String host) {
         new Thread(() -> {
+            Socket socket = null;
             try {
-                Socket socket = new Socket();
+                socket = new Socket();
                 socket.connect(new InetSocketAddress(host, PORT), 12000);
                 configureSocket(socket);
                 manualDisconnect = false;
@@ -462,13 +463,10 @@ public class FileTransferPage {
                 openPendingSend(pendingSendCategory);
                 receiveFrom(socket.getInputStream());
             } catch (Exception e) {
-                setStatus("تعذر فتح قناة Wi-Fi Direct: " + (e.getMessage() == null ? "خطأ اتصال" : e.getMessage()));
+                if (!manualDisconnect) setStatus("تعذر فتح قناة Wi-Fi Direct: " + (e.getMessage() == null ? "خطأ اتصال" : e.getMessage()));
             } finally {
-                // A client socket remains valid after a normal file transfer because
-                // receiveFrom waits for the next file. Reaching finally means the
-                // peer closed the stream or the user disconnected: release this exact socket.
-                try { socketCloseQuietly(activeSocket); } catch (Exception ignored) { }
-                if (activeSocket != null && activeSocket.isClosed()) activeSocket = null;
+                try { if (socket != null) socket.close(); } catch (Exception ignored) { }
+                if (activeSocket == socket) activeSocket = null;
             }
         }, "alalamy-wifi-client").start();
     }
@@ -591,8 +589,9 @@ public class FileTransferPage {
     private void connectBluetooth(BluetoothDevice device) {
         if (bluetooth.isDiscovering()) bluetooth.cancelDiscovery();
         new Thread(() -> {
+            BluetoothSocket socket = null;
             try {
-                BluetoothSocket socket = device.createRfcommSocketToServiceRecord(BT_UUID);
+                socket = device.createRfcommSocketToServiceRecord(BT_UUID);
                 socket.connect();
                 manualDisconnect = false;
                 activeBluetoothSocket = socket;
@@ -600,12 +599,10 @@ public class FileTransferPage {
                 openPendingSend(pendingSendCategory);
                 receiveFrom(socket.getInputStream());
             } catch (Exception e) {
-                setStatus("تعذر اتصال Bluetooth: " + (e.getMessage() == null ? "خطأ اتصال" : e.getMessage()));
+                if (!manualDisconnect) setStatus("تعذر اتصال Bluetooth: " + (e.getMessage() == null ? "خطأ اتصال" : e.getMessage()));
             } finally {
-                // isConnected() stays true even after a Bluetooth socket has been closed;
-                // always close the local socket and clear only our own reference.
-                try { if (activeBluetoothSocket != null) activeBluetoothSocket.close(); } catch (Exception ignored) { }
-                if (activeBluetoothSocket != null && !activeBluetoothSocket.isConnected()) activeBluetoothSocket = null;
+                try { if (socket != null) socket.close(); } catch (Exception ignored) { }
+                if (activeBluetoothSocket == socket) activeBluetoothSocket = null;
             }
         }, "alalamy-bt-client").start();
     }
