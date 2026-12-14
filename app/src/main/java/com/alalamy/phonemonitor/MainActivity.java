@@ -295,7 +295,10 @@ public class MainActivity extends Activity {
                 }
                 for (int k = 0; k < row.getChildCount(); k++) {
                     View child = row.getChildAt(k);
-                    if (child.getContentDescription() == null) continue;
+                    if (child.getContentDescription() == null) {
+                        child.setVisibility(visibleCards == 2 ? View.VISIBLE : View.GONE);
+                        continue;
+                    }
                     LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) child.getLayoutParams();
                     if (visibleCards == 1 && child.getVisibility() == View.VISIBLE) {
                         lp.width = -1;
