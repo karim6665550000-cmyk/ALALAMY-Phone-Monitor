@@ -429,6 +429,7 @@ public class FileTransferPage {
                     Socket socket = null;
                     try {
                         socket = server.accept();
+                        manualDisconnect = false;
                         configureSocket(socket);
                         activeSocket = socket;
                         openPendingSend(pendingSendCategory);
@@ -569,6 +570,7 @@ public class FileTransferPage {
                     BluetoothSocket socket = null;
                     try {
                         socket = server.accept();
+                        manualDisconnect = false;
                         activeBluetoothSocket = socket;
                         setStatus("تم الاتصال عبر Bluetooth");
                         openPendingSend(pendingSendCategory);
