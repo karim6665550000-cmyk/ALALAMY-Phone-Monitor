@@ -51,7 +51,7 @@ import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.UUID;
 
-/** Direct, user-approved peer-to-peer file transfer over Wi-Fi Direct and Bluetooth RFCOMM. */
+/** Direct, user-approved peer-to-peer file transfer over Wi-Fi Direct only. */
 public class FileTransferPage {
     private static final int PICK_SEND = 7101, PICK_SAVE = 7105, ENABLE_BT = 7104;
     private static final int PORT = 8988;
@@ -110,7 +110,6 @@ public class FileTransferPage {
         dialog.getWindow().setLayout(-1, (int)(activity.getResources().getDisplayMetrics().heightPixels * 0.90f));
         showLanding();
         setupWifiDirect();
-        setupBluetoothReceiver();
     }
 
     private void showLanding() {
@@ -233,11 +232,12 @@ public class FileTransferPage {
         addText(pageContent, "يبقى الاتصال مفتوحًا بين عمليات النقل حتى تضغط «قطع الاتصال».", 13, 0xff9aaabe, false);
         status = addText(pageContent, "الحالة: غير متصل", 14, 0xff00d6c0, true);
         progressText = addText(pageContent, "جاهز للاتصال", 12, 0xff9aaabe, false);
-        addText(pageContent, "الاتصال بالأجهزة", 17, Color.WHITE, true);
-        addButton(pageContent, "بحث عن الأجهزة للإرسال", () -> startCombinedDiscovery());
-        addButton(pageContent, "استقبال عبر Bluetooth", () -> startBluetoothServer());
-        addButton(pageContent, "استقبال عبر Wi-Fi Direct", () -> startWifiServerIfOwner());
-        addText(pageContent, "الأجهزة القريبة", 17, Color.WHITE, true);
+        addText(pageContent, "اختر طريقة النقل", 17, Color.WHITE, true);
+        addFeatureCard("إرسال الملفات", "ابحث عن أجهزة الاستقبال القريبة عبر Wi-Fi Direct",
+                0xff267dca, 0xff174b91, "⌕", () -> startCombinedDiscovery());
+        addFeatureCard("استقبال الملفات", "شغّل استقبال Wi-Fi وانتظر اتصال الهاتف الآخر",
+                0xff087f78, 0xff07534f, "↓", () -> startWifiServerIfOwner());
+        addText(pageContent, "أجهزة الاستقبال القريبة", 17, Color.WHITE, true);
         deviceList = new LinearLayout(activity);
         deviceList.setOrientation(LinearLayout.VERTICAL);
         pageContent.addView(deviceList);
@@ -304,9 +304,8 @@ public class FileTransferPage {
             setStatus("اسمح بصلاحية الأجهزة القريبة لبدء البحث عن الهواتف");
             return;
         }
-        setStatus("جارٍ البحث عن الهواتف القريبة عبر Wi-Fi Direct وBluetooth…");
+        setStatus("جارٍ البحث عن أجهزة استقبال الملفات عبر Wi-Fi Direct…");
         startWifiDiscovery();
-        startBluetoothDiscovery();
     }
 
     private void openPendingSend(String category) {
@@ -405,7 +404,7 @@ public class FileTransferPage {
                     } else if (reason == 2) {
                         setStatus("Wi-Fi Direct ما زالت مشغولة. افصل أي اتصال Wi-Fi Direct قديم من إعدادات الهاتف ثم أعد المحاولة.");
                     } else if (reason == 1) {
-                        setStatus("هذا الهاتف لا يدعم Wi-Fi Direct. استخدم استقبال Bluetooth.");
+                        setStatus("هذا الهاتف لا يدعم Wi-Fi Direct؛ لا تتوفر وسيلة نقل بديلة داخل التطبيق.");
                     } else {
                         setStatus("تعذر تشغيل استقبال Wi-Fi Direct (رمز " + reason + "). تأكد من تشغيل Wi-Fi ثم أعد المحاولة.");
                     }
@@ -616,9 +615,8 @@ public class FileTransferPage {
             String name = d.deviceName == null || d.deviceName.isEmpty() ? "جهاز Wi-Fi Direct" : d.deviceName;
             addDevice(name + " • Wi-Fi Direct", () -> connectWifi(d));
         }
-        for (BluetoothDevice d : bluetoothPeers) addDevice(safeName(d) + " • Bluetooth", () -> connectBluetooth(d));
-        if (wifiPeers.isEmpty() && bluetoothPeers.isEmpty())
-            addText(deviceList, "لم يتم العثور على أجهزة بعد. شغّل البحث على الهاتفين.", 12, 0xff9aaabe, false);
+        if (wifiPeers.isEmpty())
+            addText(deviceList, "لم يتم العثور على أجهزة استقبال بعد. اضغط «إرسال الملفات» على الهاتف المرسل، وشغّل «استقبال الملفات» على الهاتف الآخر.", 12, 0xff9aaabe, false);
     }
 
     private void connectWifi(WifiP2pDevice device) {
