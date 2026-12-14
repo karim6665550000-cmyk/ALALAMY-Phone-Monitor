@@ -139,13 +139,14 @@ public class MainActivity extends Activity {
         statusTile.setPadding(dp(15), dp(13), dp(15), dp(13));
         statusTile.setBackground(rounded(panel, 20));
 
-        TextView phoneIcon = label("📱", 34, white, true);
-        phoneIcon.setGravity(Gravity.CENTER);
-        GradientDrawable iconBg = new GradientDrawable();
-        iconBg.setShape(GradientDrawable.OVAL);
-        iconBg.setColor(Color.rgb(24, 69, 103));
-        iconBg.setStroke(dp(1), accent);
+        PremiumIconView phoneIcon = new PremiumIconView(this, "phone", accent);
+        phoneIcon.setPadding(dp(15), dp(15), dp(15), dp(15));
+        GradientDrawable iconBg = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.rgb(28, 91, 126), Color.rgb(16, 43, 68)});
+        iconBg.setCornerRadius(dp(18));
+        iconBg.setStroke(dp(1), Color.rgb(39, 145, 167));
         phoneIcon.setBackground(iconBg);
+        phoneIcon.setElevation(dp(3));
         statusTile.addView(phoneIcon, new LinearLayout.LayoutParams(dp(62), dp(62)));
 
         LinearLayout statusText = new LinearLayout(this);
@@ -200,24 +201,24 @@ public class MainActivity extends Activity {
 
     private void addToolGrid(LinearLayout page) {
         addToolRow(page,
-                "🧹", "منظف الهاتف", "تنظيف آمن للتخزين", Color.rgb(0, 145, 235),
+                "clean", "منظف الهاتف", "تنظيف آمن للتخزين", Color.rgb(0, 145, 235),
                 () -> new CleanerPage(this).show(),
-                "🚀", "توفير البطارية", "إعدادات الطاقة", Color.rgb(245, 105, 45),
+                "battery", "توفير البطارية", "إعدادات الطاقة", Color.rgb(245, 105, 45),
                 () -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_SETTINGS));
         addToolRow(page,
-                "🗂️", "إدارة الملفات", "استعراض ملفات الجهاز", Color.rgb(0, 170, 125),
+                "files", "إدارة الملفات", "استعراض ملفات الجهاز", Color.rgb(0, 170, 125),
                 () -> openSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS, Settings.ACTION_SETTINGS),
-                "📱", "إدارة التطبيقات", "التطبيقات والمساحة", Color.rgb(0, 185, 145),
+                "apps", "إدارة التطبيقات", "التطبيقات والمساحة", Color.rgb(0, 185, 145),
                 () -> openSettings(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, Settings.ACTION_APPLICATION_SETTINGS));
         addToolRow(page,
-                "🖼️", "اختبارات الهاتف", "الشاشة واللمس والكاميرا", Color.rgb(90, 105, 225),
+                "tests", "اختبارات الهاتف", "الشاشة واللمس والكاميرا", Color.rgb(90, 105, 225),
                 () -> new TestsPage(this).show(),
-                "📶", "مراقبة Wi-Fi", "الشبكة والأجهزة عبر الراوتر", Color.rgb(0, 150, 225),
+                "wifi", "مراقبة Wi-Fi", "الشبكة والأجهزة عبر الراوتر", Color.rgb(0, 150, 225),
                 () -> new WifiMonitorPage(this).show());
         addToolRow(page,
-                "🧠", "مراقبة الذاكرة", "قراءة استهلاك RAM", Color.rgb(0, 175, 150),
+                "ram", "مراقبة الذاكرة", "قراءة استهلاك RAM", Color.rgb(0, 175, 150),
                 () -> new RamMonitorPage(this).show(),
-                "📊", "تقرير الهاتف", "مشاركة حالة الجهاز", Color.rgb(245, 155, 0),
+                "report", "تقرير الهاتف", "مشاركة حالة الجهاز", Color.rgb(245, 155, 0),
                 this::shareReport);
     }
 
@@ -249,10 +250,19 @@ public class MainActivity extends Activity {
         card.setFocusable(true);
         card.setOnClickListener(v -> action.run());
 
-        TextView icon = label(symbol, 37, color, true);
-        icon.setGravity(Gravity.CENTER);
+        LinearLayout iconTile = new LinearLayout(this);
+        iconTile.setGravity(Gravity.CENTER);
+        GradientDrawable iconSurface = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{blend(color, 0.24f), Color.rgb(20, 31, 48)});
+        iconSurface.setCornerRadius(dp(17));
+        iconSurface.setStroke(dp(1), blend(color, 0.62f));
+        iconTile.setBackground(iconSurface);
+        iconTile.setElevation(dp(3));
+        PremiumIconView icon = new PremiumIconView(this, symbol, color);
         icon.setContentDescription("أيقونة " + title);
-        card.addView(icon, new LinearLayout.LayoutParams(dp(66), dp(58)));
+        iconTile.addView(icon, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(62), dp(58));
+        card.addView(iconTile, iconParams);
 
         TextView name = label(title, 14, white, true);
         name.setGravity(Gravity.CENTER);
@@ -478,6 +488,11 @@ public class MainActivity extends Activity {
         drawable.setColor(color);
         drawable.setCornerRadius(dp(radius));
         return drawable;
+    }
+
+    private int blend(int color, float amount) {
+        int r = Color.red(color), g = Color.green(color), b = Color.blue(color);
+        return Color.rgb((int)(r * amount), (int)(g * amount), (int)(b * amount));
     }
 
     private int dp(int value) {
