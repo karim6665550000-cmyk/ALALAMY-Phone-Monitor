@@ -94,11 +94,11 @@ public class MainActivity extends Activity {
         TextView toolsTitle = sectionTitle("أدوات العناية");
         addTop(page, toolsTitle);
         addAction(page, "تنظيف التخزين", "فتح أدوات أندرويد لإدارة المساحة والملفات", "فتح", blue,
-                () -> openSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS, Settings.ACTION_STORAGE_SETTINGS));
+                () -> openSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS, Settings.ACTION_SETTINGS));
         addAction(page, "إدارة التطبيقات", "مراجعة التطبيقات ومساحتها واستهلاكها", "إدارة", accent,
                 () -> openSettings(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, Settings.ACTION_APPLICATION_SETTINGS));
         addAction(page, "توفير البطارية", "إعدادات توفير الطاقة واستهلاك البطارية", "فتح", blue,
-                () -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_POWER_USAGE_SUMMARY));
+                () -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_SETTINGS));
         addAction(page, "اختبار مكونات الهاتف", "الشاشة واللمس والمستشعرات والكاميرات", "فحص", accent,
                 () -> new TestsPage(this).show());
         addAction(page, "فحص Wi-Fi", "عرض إعدادات الشبكة والاتصال بشكل آمن", "شبكة", blue,
