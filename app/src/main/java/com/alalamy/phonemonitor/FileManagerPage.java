@@ -22,7 +22,8 @@ import java.util.List;
 public final class FileManagerPage {
     private static final int PICK_FOLDER=7411, PICK_FILE=7412;
     private final Activity a;
-    private Uri folder;\n    private final List<String> pathStack = new ArrayList<>();
+    private Uri folder;
+    private final List<String> pathStack = new ArrayList<>();
     private LinearLayout listing;
     private TextView status;
     private AlertDialog dialog;
