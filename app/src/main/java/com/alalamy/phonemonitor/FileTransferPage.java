@@ -300,12 +300,12 @@ public class FileTransferPage {
     }
 
     private void startSendFlow(String category) {
-        if (activeSocket != null || activeBluetoothSocket != null) {
+        if (activeSocket != null && activeSocket.isConnected()) {
             openPendingSend(category);
             return;
         }
         pendingSendCategory = category;
-        startCombinedDiscovery();
+        startQrScanner();
     }
 
     private void startCombinedDiscovery() {
