@@ -50,7 +50,59 @@ public class MainActivity extends Activity {\n    private Uri pendingIncomingFil
         buildScreen();
     }
 
-    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {\n        super.onActivityResult(requestCode, resultCode, data);\n        if (requestCode == 7101) new FileTransferPage(this).onActivityResult(requestCode, resultCode, data);\n        if (requestCode == SAVE_INCOMING_FILE && resultCode == RESULT_OK && data != null && data.getData() != null) {\n            copyIncomingFile(data.getData());\n        }\n    }\n\n    private void handleIncomingShare(Intent incoming) {\n        if (incoming == null || !Intent.ACTION_SEND.equals(incoming.getAction())) return;\n        Uri source = incoming.getParcelableExtra(Intent.EXTRA_STREAM);\n        if (source == null && incoming.getClipData() != null && incoming.getClipData().getItemCount() > 0)\n            source = incoming.getClipData().getItemAt(0).getUri();\n        if (source == null) { Toast.makeText(this, "لم يتم العثور على ملف للاستقبال", Toast.LENGTH_LONG).show(); return; }\n        pendingIncomingFile = source;\n        String name = "received_file";\n        android.database.Cursor cursor = getContentResolver().query(source, null, null, null, null);\n        if (cursor != null) {\n            try { if (cursor.moveToFirst()) { int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME); if (index >= 0) name = cursor.getString(index); } }\n            finally { cursor.close(); }\n        }\n        Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT);\n        save.addCategory(Intent.CATEGORY_OPENABLE);\n        save.setType(getContentResolver().getType(source) == null ? "application/octet-stream" : getContentResolver().getType(source));\n        save.putExtra(Intent.EXTRA_TITLE, name);\n        startActivityForResult(save, SAVE_INCOMING_FILE);\n    }\n\n    private void copyIncomingFile(Uri destination) {\n        if (pendingIncomingFile == null) return;\n        try (InputStream in = getContentResolver().openInputStream(pendingIncomingFile);\n             OutputStream out = getContentResolver().openOutputStream(destination, "w")) {\n            if (in == null || out == null) throw new IOException("تعذر فتح الملف");\n            byte[] buffer = new byte[32768]; int count;\n            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);\n            Toast.makeText(this, "تم حفظ الملف بنجاح", Toast.LENGTH_LONG).show();\n        } catch (Exception e) {\n            Toast.makeText(this, "تعذر حفظ الملف: " + e.getMessage(), Toast.LENGTH_LONG).show();\n        } finally { pendingIncomingFile = null; }\n    }\n\n    @Override public void onBackPressed() {
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 7101) new FileTransferPage(this).onActivityResult(requestCode, resultCode, data);
+        if (requestCode == SAVE_INCOMING_FILE && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            copyIncomingFile(data.getData());
+        }
+    }
+
+    private void handleIncomingShare(Intent incoming) {
+        if (incoming == null || !Intent.ACTION_SEND.equals(incoming.getAction())) return;
+        Uri source = incoming.getParcelableExtra(Intent.EXTRA_STREAM);
+        if (source == null && incoming.getClipData() != null && incoming.getClipData().getItemCount() > 0)
+            source = incoming.getClipData().getItemAt(0).getUri();
+        if (source == null) {
+            Toast.makeText(this, "لم يتم العثور على ملف للاستقبال", Toast.LENGTH_LONG).show();
+            return;
+        }
+        pendingIncomingFile = source;
+        String name = "received_file";
+        android.database.Cursor cursor = getContentResolver().query(source, null, null, null, null);
+        if (cursor != null) {
+            try {
+                if (cursor.moveToFirst()) {
+                    int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                    if (index >= 0) name = cursor.getString(index);
+                }
+            } finally { cursor.close(); }
+        }
+        Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        save.addCategory(Intent.CATEGORY_OPENABLE);
+        String mime = getContentResolver().getType(source);
+        save.setType(mime == null ? "application/octet-stream" : mime);
+        save.putExtra(Intent.EXTRA_TITLE, name);
+        startActivityForResult(save, SAVE_INCOMING_FILE);
+    }
+
+    private void copyIncomingFile(Uri destination) {
+        if (pendingIncomingFile == null) return;
+        try (InputStream in = getContentResolver().openInputStream(pendingIncomingFile);
+             OutputStream out = getContentResolver().openOutputStream(destination, "w")) {
+            if (in == null || out == null) throw new IOException("تعذر فتح الملف");
+            byte[] buffer = new byte[32768];
+            int count;
+            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+            Toast.makeText(this, "تم حفظ الملف بنجاح", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "تعذر حفظ الملف: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        } finally {
+            pendingIncomingFile = null;
+        }
+    }
+
+    @Override public void onBackPressed() {
         new AlertDialog.Builder(this)
                 .setTitle("تأكيد الخروج")
                 .setMessage("هل تريد الخروج من تطبيق العالمي؟")
