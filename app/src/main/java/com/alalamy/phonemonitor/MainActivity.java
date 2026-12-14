@@ -39,7 +39,8 @@ import android.provider.OpenableColumns;
 public class MainActivity extends Activity {
     private Uri pendingIncomingFile;
     private FileTransferPage fileTransferPage;
-    private AirPodsPage airPodsPage;\n    private FileManagerPage fileManagerPage;
+    private AirPodsPage airPodsPage;
+    private FileManagerPage fileManagerPage;
     private static final int SAVE_INCOMING_FILE = 7102;
     private final int bg = Color.rgb(7, 11, 19);
     private final int panel = Color.rgb(17, 25, 39);
@@ -62,7 +63,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (fileTransferPage != null) fileTransferPage.onActivityResult(requestCode, resultCode, data);\n        if (fileManagerPage != null) fileManagerPage.onActivityResult(requestCode, resultCode, data);
+        if (fileTransferPage != null) fileTransferPage.onActivityResult(requestCode, resultCode, data);
+        if (fileManagerPage != null) fileManagerPage.onActivityResult(requestCode, resultCode, data);
         if (requestCode == SAVE_INCOMING_FILE && resultCode == RESULT_OK && data != null && data.getData() != null) {
             copyIncomingFile(data.getData());
         }
