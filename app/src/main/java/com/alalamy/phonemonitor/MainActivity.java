@@ -141,28 +141,25 @@ public class MainActivity extends Activity {
         addToolRow(page,
                 "clean", "منظف الهاتف", "تنظيف آمن للتخزين", Color.rgb(0, 145, 235),
                 () -> new CleanerPage(this).show(),
-                "phone", "حالة الهاتف", "تفاصيل الجهاز والبطارية", Color.rgb(0, 190, 170),
-                this::showDeviceStatus);
-        addToolRow(page,
                 "battery", "توفير البطارية", "إعدادات الطاقة", Color.rgb(245, 105, 45),
-                () -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_SETTINGS),
+                () -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_SETTINGS));
+        addToolRow(page,
                 "files", "إدارة الملفات", "استعراض ملفات الجهاز", Color.rgb(0, 170, 125),
-                () -> openSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS, Settings.ACTION_SETTINGS));
-        addToolRow(page,
+                () -> openSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS, Settings.ACTION_SETTINGS),
                 "apps", "إدارة التطبيقات", "التطبيقات والمساحة", Color.rgb(0, 185, 145),
-                () -> openSettings(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, Settings.ACTION_APPLICATION_SETTINGS),
+                () -> openSettings(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, Settings.ACTION_APPLICATION_SETTINGS));
+        addToolRow(page,
                 "tests", "اختبارات الهاتف", "الشاشة واللمس والكاميرا", Color.rgb(90, 105, 225),
-                () -> new TestsPage(this).show());
-        addToolRow(page,
+                () -> new TestsPage(this).show(),
                 "wifi", "مراقبة Wi-Fi", "الشبكة والأجهزة عبر الراوتر", Color.rgb(0, 150, 225),
-                () -> new WifiMonitorPage(this).show(),
-                "ram", "مراقبة الذاكرة", "قراءة استهلاك RAM", Color.rgb(0, 175, 150),
-                () -> new RamMonitorPage(this).show());
+                () -> new WifiMonitorPage(this).show());
         addToolRow(page,
+                "ram", "مراقبة الذاكرة", "قراءة استهلاك RAM", Color.rgb(0, 175, 150),
+                () -> new RamMonitorPage(this).show(),
                 "report", "تقرير الهاتف", "مشاركة حالة الجهاز", Color.rgb(245, 155, 0),
-                this::shareReport,
-                "phone", "معلومات الجهاز", "المواصفات الأساسية", Color.rgb(70, 145, 225),
-                this::showDeviceStatus);
+                this::shareReport);
+        addSingleToolRow(page, "phone", "حالة الهاتف", "تفاصيل الجهاز والبطارية",
+                Color.rgb(0, 190, 170), this::showDeviceStatus);
     }
 
     private void addToolRow(LinearLayout page,
@@ -177,6 +174,21 @@ public class MainActivity extends Activity {
         row.addView(gap, new LinearLayout.LayoutParams(dp(10), 1));
         row.addView(toolCard(icon2, title2, detail2, color2, action2),
                 new LinearLayout.LayoutParams(0, dp(132), 1));
+        LinearLayout.LayoutParams params = matchWrap();
+        params.bottomMargin = dp(10);
+        page.addView(row, params);
+    }
+
+    private void addSingleToolRow(LinearLayout page, String icon, String title,
+                                  String detail, int color, Runnable action) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER);
+        row.addView(toolCard(icon, title, detail, color, action),
+                new LinearLayout.LayoutParams(0, dp(132), 1));
+        View spacer = new View(this);
+        row.addView(spacer, new LinearLayout.LayoutParams(dp(10), 1));
+        row.addView(new View(this), new LinearLayout.LayoutParams(0, dp(132), 1));
         LinearLayout.LayoutParams params = matchWrap();
         params.bottomMargin = dp(10);
         page.addView(row, params);
