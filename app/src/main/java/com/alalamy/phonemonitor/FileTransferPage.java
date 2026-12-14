@@ -873,14 +873,12 @@ public class FileTransferPage {
         } catch (Exception e) {
             if (!closed) setStatus("انتهى الاستقبال أو انقطع الاتصال: " + e.getMessage());
         } finally {
-            // Release the old stream/socket so the next connection can be established.
-            try { if (activeSocket != null && activeSocket.isClosed()) activeSocket = null; } catch (Exception ignored) { }
-            try {
-                if (activeBluetoothSocket != null && !activeBluetoothSocket.isConnected()) {
-                    activeBluetoothSocket.close();
-                    activeBluetoothSocket = null;
-                }
-            } catch (Exception ignored) { }
+            // Close and clear the completed connection; never leave a stale socket
+            // that blocks the next connect attempt.
+            try { if (activeSocket != null) activeSocket.close(); } catch (Exception ignored) { }
+            activeSocket = null;
+            try { if (activeBluetoothSocket != null) activeBluetoothSocket.close(); } catch (Exception ignored) { }
+            activeBluetoothSocket = null;
         }
     }
 
