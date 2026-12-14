@@ -161,6 +161,11 @@ public class MainActivity extends Activity {
                 () -> openSettings(Settings.ACTION_WIFI_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS),
                 "↗", "تقرير الهاتف", "إنشاء تقرير ومشاركته", accent,
                 this::shareReport);
+        addToolRow(page,
+                "✦", "منظف الهاتف", "تنظيف آمن وتحليل المساحة", accent,
+                () -> new CleanerPage(this).show(),
+                "◉", "مراقبة الذاكرة", "عرض استهلاك RAM", blue,
+                () -> openSettings(Settings.ACTION_MEMORY_CARD_SETTINGS, Settings.ACTION_SETTINGS));
     }
 
     private void addToolRow(LinearLayout page,
