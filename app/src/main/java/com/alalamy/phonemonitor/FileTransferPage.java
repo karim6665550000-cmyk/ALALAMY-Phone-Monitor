@@ -15,6 +15,7 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.provider.OpenableColumns;
+import android.provider.ContactsContract;
 import android.net.wifi.p2p.WifiP2pConfig;
 import android.net.wifi.p2p.WifiP2pDevice;
 import android.net.wifi.p2p.WifiP2pDeviceList;
@@ -107,6 +108,7 @@ public class FileTransferPage {
         deviceList.setOrientation(LinearLayout.VERTICAL);
         content.addView(deviceList);
         addButton(content, "نسخ الصور والفيديو والصوت", () -> chooseFiles("media"));
+        addButton(content, "نسخ جهات الاتصال", () -> exportContacts());
         addButton(content, "نسخ المستندات والملفات", () -> chooseFiles("documents"));
         addButton(content, "اختيار كل أنواع الملفات", () -> chooseFiles("all"));
         addButton(content, "قطع الاتصال", () -> disconnect());
@@ -362,8 +364,9 @@ public class FileTransferPage {
             setStatus("Bluetooth مفعّل. ابدأ البحث أو الاستقبال.");
             return;
         }
-        if (requestCode == PICK_SAVE && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
-            saveReceived(data.getData());
+        if (requestCode == PICK_SAVE) {
+            if (resultCode == Activity.RESULT_OK && data != null && data.getData() != null) saveReceived(data.getData());
+            else { if (receivedTemp != null) receivedTemp.delete(); receivedTemp = null; if (receiveDecision != null) receiveDecision.countDown(); }
             return;
         }
         if (requestCode != PICK_SEND || resultCode != Activity.RESULT_OK || data == null) return;
@@ -371,6 +374,95 @@ public class FileTransferPage {
         if (data.getClipData() != null) for (int i=0;i<data.getClipData().getItemCount();i++) files.add(data.getClipData().getItemAt(i).getUri());
         else if (data.getData() != null) files.add(data.getData());
         if (!files.isEmpty()) sendFiles(files);
+    }
+
+    private void exportContacts() {
+        if (activeSocket == null && activeBluetoothSocket == null) {
+            setStatus("اتصل بالهاتف الجديد أولًا");
+            return;
+        }
+        if (activity.checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            activity.requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 7112);
+            setStatus("اسمح بالوصول إلى جهات الاتصال ثم اضغط نسخ جهات الاتصال مرة أخرى");
+            return;
+        }
+        new Thread(() -> {
+            File vcf = new File(activity.getCacheDir(), "alalamy_contacts.vcf");
+            try (FileOutputStream out = new FileOutputStream(vcf)) {
+                android.database.Cursor names = activity.getContentResolver().query(
+                        ContactsContract.Contacts.CONTENT_URI,
+                        new String[]{ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME},
+                        null, null, ContactsContract.Contacts.DISPLAY_NAME + " ASC");
+                if (names == null) throw new java.io.IOException("تعذر قراءة جهات الاتصال");
+                int total = names.getCount(), done = 0;
+                while (names.moveToNext()) {
+                    String id = names.getString(0);
+                    String display = names.getString(1);
+                    StringBuilder card = new StringBuilder("BEGIN:VCARD\nVERSION:3.0\n");
+                    card.append("FN:").append(vcardEscape(display == null ? "" : display)).append("\n");
+                    android.database.Cursor phones = activity.getContentResolver().query(
+                            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                            new String[]{ContactsContract.CommonDataKinds.Phone.NUMBER},
+                            ContactsContract.CommonDataKinds.Phone.CONTACT_ID + "=?",
+                            new String[]{id}, null);
+                    if (phones != null) {
+                        while (phones.moveToNext()) card.append("TEL:").append(vcardEscape(phones.getString(0))).append("\n");
+                        phones.close();
+                    }
+                    android.database.Cursor emails = activity.getContentResolver().query(
+                            ContactsContract.CommonDataKinds.Email.CONTENT_URI,
+                            new String[]{ContactsContract.CommonDataKinds.Email.ADDRESS},
+                            ContactsContract.CommonDataKinds.Email.CONTACT_ID + "=?",
+                            new String[]{id}, null);
+                    if (emails != null) {
+                        while (emails.moveToNext()) card.append("EMAIL:").append(vcardEscape(emails.getString(0))).append("\n");
+                        emails.close();
+                    }
+                    card.append("END:VCARD\n");
+                    out.write(card.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    done++;
+                    if (done % 50 == 0) {
+                        final int current = done;
+                        main.post(() -> progressText.setText("تجهيز جهات الاتصال " + current + " / " + total));
+                    }
+                }
+                names.close();
+                if (done == 0) throw new java.io.IOException("لا توجد جهات اتصال لنقلها");
+                main.post(() -> {
+                    setStatus("تم تجهيز " + done + " جهة اتصال. جارٍ إرسالها");
+                    progressText.setText("ملف جهات الاتصال جاهز");
+                });
+                sendLocalFile(vcf, "جهات الاتصال.vcf");
+            } catch (Exception e) { setStatus("تعذر تصدير جهات الاتصال: " + e.getMessage()); }
+        }, "alalamy-export-contacts").start();
+    }
+
+    private String vcardEscape(String value) {
+        if (value == null) return "";
+        return value.replace("\\", "\\\\").replace(";", "\\;")
+                .replace(",", "\\,").replace("\n", "\\n").replace("\r", "");
+    }
+
+    private void sendLocalFile(File file, String name) {
+        try {
+            long size = file.length();
+            OutputStream raw = activeBluetoothSocket != null && activeBluetoothSocket.isConnected()
+                    ? activeBluetoothSocket.getOutputStream() : activeSocket.getOutputStream();
+            DataOutputStream out = new DataOutputStream(new BufferedOutputStream(raw, 262144));
+            out.writeUTF(name); out.writeLong(size); out.flush();
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (InputStream in = new FileInputStream(file)) {
+                byte[] buffer = new byte[262144]; int count; long sent = 0; long started = System.currentTimeMillis();
+                while ((count = in.read(buffer)) != -1) {
+                    out.write(buffer, 0, count); digest.update(buffer, 0, count); sent += count;
+                    final long current = sent;
+                    final double speed = current * 1000.0 / Math.max(1, System.currentTimeMillis() - started);
+                    main.post(() -> progressText.setText("إرسال " + name + " • " + human(current) + " • " + human((long)speed) + "/ث"));
+                }
+                out.write(digest.digest()); out.flush();
+            }
+            setStatus("تم إرسال جهات الاتصال بنجاح. افتح ملف VCF على الهاتف الآخر لاستيرادها.");
+        } catch (Exception e) { setStatus("تعذر إرسال جهات الاتصال: " + e.getMessage()); }
     }
 
     private void sendFiles(ArrayList<Uri> files) {
