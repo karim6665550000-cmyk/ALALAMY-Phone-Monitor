@@ -94,13 +94,26 @@ class CleanerPage extends Page {
         if (busy || !visible) return;
         setBusy(true, "جارٍ فحص الملفات المؤقتة في الخلفية...");
         WORKER.execute(() -> {
-            long bytes = directorySize(activity.getCacheDir());
-            File external = activity.getExternalCacheDir();
-            if (external != null) bytes += directorySize(external);
+            long bytes;
+            try {
+                bytes = directorySize(activity.getCacheDir());
+                File external = activity.getExternalCacheDir();
+                if (external != null) {
+                    long extra = directorySize(external);
+                    bytes = bytes < 0 || extra < 0 ? -1 : safeAdd(bytes, extra);
+                }
+            } catch (RuntimeException e) {
+                bytes = -1;
+            }
             final long result = bytes;
             mainHandler.post(() -> {
                 if (!visible) {
                     setBusy(false, "اكتملت العملية أثناء وجودك في صفحة أخرى.");
+                    return;
+                }
+                if (result < 0) {
+                    setBusy(false, "تعذر قراءة بعض مجلدات الكاش؛ لم يتم اعتبارها فارغة.");
+                    if (cacheValue != null) cacheValue.setText("تعذر إكمال الفحص");
                     return;
                 }
                 scannedCacheBytes = result;
@@ -144,13 +157,26 @@ class CleanerPage extends Page {
         if (busy || !visible) return;
         setBusy(true, "جارٍ تحديث حجم الكاش قبل عرض التأكيد...");
         WORKER.execute(() -> {
-            long bytes = directorySize(activity.getCacheDir());
-            File external = activity.getExternalCacheDir();
-            if (external != null) bytes += directorySize(external);
+            long bytes;
+            try {
+                bytes = directorySize(activity.getCacheDir());
+                File external = activity.getExternalCacheDir();
+                if (external != null) {
+                    long extra = directorySize(external);
+                    bytes = bytes < 0 || extra < 0 ? -1 : safeAdd(bytes, extra);
+                }
+            } catch (RuntimeException e) {
+                bytes = -1;
+            }
             final long measured = bytes;
             mainHandler.post(() -> {
                 if (!visible) {
                     setBusy(false, "اكتملت العملية أثناء وجودك في صفحة أخرى.");
+                    return;
+                }
+                if (measured < 0) {
+                    setBusy(false, "تعذر قراءة الكاش بأمان؛ لم يتم بدء الحذف.");
+                    if (cacheValue != null) cacheValue.setText("تعذر إكمال الفحص");
                     return;
                 }
                 scannedCacheBytes = measured;
@@ -176,13 +202,23 @@ class CleanerPage extends Page {
         final long before = scannedCacheBytes;
         setBusy(true, "جارٍ تنظيف كاش التطبيق في الخلفية...");
         WORKER.execute(() -> {
-            boolean ok = deleteChildren(activity.getCacheDir());
-            File external = activity.getExternalCacheDir();
-            if (external != null) ok = deleteChildren(external) && ok;
-            final boolean success = ok;
-            long remaining = directorySize(activity.getCacheDir());
-            File extAfter = activity.getExternalCacheDir();
-            if (extAfter != null) remaining += directorySize(extAfter);
+            boolean ok;
+            long remaining;
+            try {
+                ok = deleteChildren(activity.getCacheDir());
+                File external = activity.getExternalCacheDir();
+                if (external != null) ok = deleteChildren(external) && ok;
+                remaining = directorySize(activity.getCacheDir());
+                File extAfter = activity.getExternalCacheDir();
+                if (extAfter != null) {
+                    long extra = directorySize(extAfter);
+                    remaining = remaining < 0 || extra < 0 ? -1 : safeAdd(remaining, extra);
+                }
+            } catch (RuntimeException e) {
+                ok = false;
+                remaining = -1;
+            }
+            final boolean success = ok && remaining == 0;
             final long left = remaining;
             mainHandler.post(() -> {
                 if (!visible) {
@@ -190,8 +226,8 @@ class CleanerPage extends Page {
                     return;
                 }
                 scannedCacheBytes = left;
-                if (cacheValue != null) cacheValue.setText(Ui.size(left) + " متبقية");
-                setBusy(false, success ? "اكتمل التنظيف." : "اكتمل التنظيف جزئياً؛ بعض الملفات قيد الاستخدام.");
+                if (cacheValue != null) cacheValue.setText(left < 0 ? "تعذر قياس المتبقي" : Ui.size(left) + " متبقية");
+                setBusy(false, success ? "اكتمل التنظيف." : "اكتمل التنظيف جزئياً أو تعذر التحقق من النتيجة.");
                 refreshStorage();
                 Toast.makeText(activity, success
                         ? "اكتمل تنظيف كاش العالمي. الحجم الذي فُحص قبل التنظيف: " + Ui.size(before)
@@ -202,37 +238,53 @@ class CleanerPage extends Page {
     }
 
     private static long directorySize(File file) {
-        if (file == null || !file.exists()) return 0;
-        if (file.isFile()) return file.length();
-        File[] children = file.listFiles();
-        if (children == null) return 0;
-        long total = 0;
-        for (File child : children) {
-            long size = directorySize(child);
-            total = size > Long.MAX_VALUE - total ? Long.MAX_VALUE : total + size;
+        try {
+            if (file == null || !file.exists()) return 0;
+            if (file.isFile()) return Math.max(0L, file.length());
+            File[] children = file.listFiles();
+            if (children == null) return -1;
+            long total = 0;
+            for (File child : children) {
+                long size = directorySize(child);
+                if (size < 0) return -1;
+                total = safeAdd(total, size);
+            }
+            return total;
+        } catch (SecurityException e) {
+            return -1;
         }
-        return total;
+    }
+
+    private static long safeAdd(long first, long second) {
+        return second > Long.MAX_VALUE - first ? Long.MAX_VALUE : first + second;
     }
 
     private static boolean deleteChildren(File directory) {
-        if (directory == null || !directory.exists()) return true;
-        File[] children = directory.listFiles();
-        if (children == null) return true;
-        boolean success = true;
-        for (File child : children) success = deleteRecursively(child) && success;
-        return success;
+        try {
+            if (directory == null || !directory.exists()) return true;
+            File[] children = directory.listFiles();
+            if (children == null) return false;
+            boolean success = true;
+            for (File child : children) success = deleteRecursively(child) && success;
+            return success;
+        } catch (SecurityException e) {
+            return false;
+        }
     }
 
     private static boolean deleteRecursively(File file) {
-        if (file.isDirectory()) {
-            File[] children = file.listFiles();
-            if (children != null) {
+        try {
+            if (file.isDirectory()) {
+                File[] children = file.listFiles();
+                if (children == null) return false;
                 for (File child : children) {
                     if (!deleteRecursively(child)) return false;
                 }
             }
+            return !file.exists() || file.delete();
+        } catch (SecurityException e) {
+            return false;
         }
-        return !file.exists() || file.delete();
     }
 
     private void openStorageSettings() {
