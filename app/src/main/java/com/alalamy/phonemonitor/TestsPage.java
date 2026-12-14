@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.drawable.GradientDrawable;
 import android.hardware.Sensor;
 import android.hardware.SensorManager;
 import android.view.MotionEvent;
@@ -40,6 +41,14 @@ final class TestsPage {
         android.widget.Button button = new android.widget.Button(activity);
         button.setText(title);
         button.setAllCaps(false);
+        button.setTextColor(Color.rgb(241, 246, 253));
+        button.setTextSize(14);
+        button.setPadding(dp(14), dp(12), dp(14), dp(12));
+        GradientDrawable shape = new GradientDrawable();
+        shape.setColor(Color.rgb(22, 34, 52));
+        shape.setCornerRadius(dp(14));
+        shape.setStroke(dp(1), Color.rgb(42, 62, 86));
+        button.setBackground(shape);
         button.setOnClickListener(v -> action.run());
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -75,9 +84,15 @@ final class TestsPage {
                 .setNegativeButton("إنهاء", null).create();
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 .setOnClickListener(v -> {
-                    index[0] = (index[0] + 1) % colors.length;
+                    if (index[0] >= colors.length - 1) {
+                        dialog.dismiss();
+                        return;
+                    }
+                    index[0]++;
                     colorView.setBackgroundColor(colors[index[0]]);
                     dialog.setTitle("اختبار الشاشة • " + names[index[0]]);
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setText(
+                            index[0] == colors.length - 1 ? "إنهاء الاختبار" : "التالي");
                 }));
         dialog.show();
     }
