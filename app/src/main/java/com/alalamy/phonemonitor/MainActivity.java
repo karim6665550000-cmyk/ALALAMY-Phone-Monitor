@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
         brand.setGravity(Gravity.RIGHT);
         TextView tagline = label("مركز العناية الذكية بالهاتف", 14, muted, false);
         tagline.setGravity(Gravity.RIGHT);
-        TextView edition = label("ALALAMY PHONE CARE  •  1.2", 10, accent, true);
+        TextView edition = label("ALALAMY PHONE CARE  •  1.2.0", 10, accent, true);
         edition.setGravity(Gravity.RIGHT);
         header.addView(brand);
         header.addView(tagline);
@@ -261,7 +261,7 @@ public class MainActivity extends Activity {
         if (status == BatteryManager.BATTERY_STATUS_CHARGING) return "قيد الشحن";
         if (status == BatteryManager.BATTERY_STATUS_FULL) return "مشحونة بالكامل";
         if (status == BatteryManager.BATTERY_STATUS_DISCHARGING) return "تعمل على البطارية";
-        if (status == BatteryManager.BATTERY_STATUS_NOT_CHARGING) return "غير موصولة بالشاحن";
+        if (status == BatteryManager.BATTERY_STATUS_NOT_CHARGING) return "موصولة لكن لا تشحن";
         return "حالة الشحن غير معروفة";
     }
 
@@ -272,7 +272,9 @@ public class MainActivity extends Activity {
         if (network == null) return "غير متصل";
         NetworkCapabilities caps = cm.getNetworkCapabilities(network);
         if (caps == null || !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET))
-            return "لا يوجد إنترنت";
+            return "شبكة بدون إنترنت";
+        if (Build.VERSION.SDK_INT >= 23 && !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+            return "الشبكة متصلة والإنترنت غير مؤكد";
         if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return "Wi-Fi";
         if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return "بيانات الهاتف";
         if (caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return "Ethernet";
