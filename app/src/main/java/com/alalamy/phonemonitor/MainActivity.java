@@ -205,7 +205,7 @@ public class MainActivity extends Activity {
         View gap = new View(this);
         row.addView(gap, new LinearLayout.LayoutParams(dp(10), 1));
         row.addView(toolCard(icon2, title2, detail2, color2, action2),
-                new LinearLayout.LayoutParams(0, dp(142), 1));
+                new LinearLayout.LayoutParams(0, dp(132), 1));
         LinearLayout.LayoutParams params = matchWrap();
         params.bottomMargin = dp(10);
         page.addView(row, params);
@@ -233,6 +233,13 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams nameParams = matchWrap();
         nameParams.topMargin = dp(7);
         card.addView(name, nameParams);
+
+        TextView hint = label(detail, 10, Color.rgb(115, 125, 140), false);
+        hint.setGravity(Gravity.CENTER);
+        hint.setMaxLines(2);
+        LinearLayout.LayoutParams hintParams = matchWrap();
+        hintParams.topMargin = dp(3);
+        card.addView(hint, hintParams);
         return card;
     }
 
