@@ -42,6 +42,7 @@ public final class PremiumIconView extends View {
             case "wifi": drawWifi(canvas); break;
             case "ram": drawRam(canvas); break;
             case "report": drawReport(canvas); break;
+            case "guard": drawGuard(canvas); break;
             default: drawPhone(canvas);
         }
         canvas.restore();
@@ -86,6 +87,12 @@ public final class PremiumIconView extends View {
     private void drawReport(Canvas c) {
         line(c,5,27,27,27); line(c,7,24,7,18); line(c,13,24,13,12); line(c,19,24,19,16); line(c,25,24,25,7);
         path.reset(); path.moveTo(6,13); path.lineTo(13,8); path.lineTo(19,11); path.lineTo(26,4); c.drawPath(path,p);
+    }
+    private void drawGuard(Canvas c) {
+        path.reset(); path.moveTo(16,3); path.lineTo(27,7); path.lineTo(26,18);
+        path.cubicTo(25,24,20,28,16,30); path.cubicTo(12,28,7,24,6,18);
+        path.lineTo(5,7); path.close(); c.drawPath(path,p);
+        path.reset(); path.moveTo(11,16); path.lineTo(14,19); path.lineTo(21,12); c.drawPath(path,p);
     }
     private void drawPhone(Canvas c) {
         round(c,9,3,23,29,3.5f); line(c,13,7,19,7); line(c,14,25,18,25);
