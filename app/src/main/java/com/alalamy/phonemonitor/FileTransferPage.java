@@ -205,6 +205,7 @@ public class FileTransferPage {
                 socket.connect(new InetSocketAddress(host, PORT), 12000);
                 activeSocket = socket;
                 setStatus("تم الاتصال عبر Wi-Fi Direct");
+                receiveFrom(socket.getInputStream());
             } catch (Exception e) { setStatus("تعذر فتح قناة Wi-Fi Direct؛ جرّب استقبال Wi-Fi على الهاتف الآخر."); }
         }, "alalamy-wifi-client").start();
     }
@@ -274,6 +275,9 @@ public class FileTransferPage {
             activity.startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), ENABLE_BT);
             return;
         }
+        Intent discoverable = new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE);
+        discoverable.putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300);
+        activity.startActivity(discoverable);
         new Thread(() -> {
             try (BluetoothServerSocket server = bluetooth.listenUsingRfcommWithServiceRecord("ALALAMY Phone Transfer", BT_UUID)) {
                 setStatus("Bluetooth جاهز • افتح البحث من الهاتف الآخر واختر هذا الجهاز");
@@ -293,6 +297,7 @@ public class FileTransferPage {
                 socket.connect();
                 activeBluetoothSocket = socket;
                 setStatus("متصل عبر Bluetooth مع " + safeName(device));
+                receiveFrom(socket.getInputStream());
             } catch (Exception e) { setStatus("تعذر الاتصال. تأكد من تشغيل الاستقبال على الهاتف الآخر واقتران الجهازين."); }
         }, "alalamy-bt-client").start();
     }
