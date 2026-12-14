@@ -21,6 +21,7 @@ class BluetoothPage extends Page {
     private BluetoothProfile headsetProfile;
     private BluetoothProfile a2dpProfile;
     private boolean visible;
+    private android.widget.LinearLayout results;
 
     private final BluetoothProfile.ServiceListener profileListener = new BluetoothProfile.ServiceListener() {
         @Override public void onServiceConnected(int profile, BluetoothProfile proxy) {
@@ -68,6 +69,8 @@ class BluetoothPage extends Page {
 
         root.addView(ui.button("تحديث قائمة السماعات", this::showDevices));
         root.addView(ui.button("إعدادات Bluetooth", this::openBluetoothSettings));
+        results = ui.column();
+        root.addView(results);
         showDevices();
         try {
             adapter.getProfileProxy(activity, profileListener, BluetoothProfile.HEADSET);
@@ -76,17 +79,32 @@ class BluetoothPage extends Page {
         root.addView(ui.label("ملاحظة: يجب إقران السماعة بالهاتف أولًا. لا يحتاج التطبيق إلى تشغيل الميكروفون أو تسجيل الصوت.", 11, Ui.MUTED, false), ui.spaced(12, 8));
     }
 
+    void showPermissionDenied() {
+        visible = true;
+        root.removeAllViews();
+        root.addView(ui.title("التعرّف على AirPods"));
+        ui.card(root, "إذن الأجهزة القريبة", "لم يتم منح الإذن",
+                "لن يعيد التطبيق طلب الإذن تلقائيًا. يمكنك تفعيله من إعدادات التطبيق ثم الرجوع لهذه الصفحة.");
+        root.addView(ui.button("فتح إعدادات التطبيق", () -> {
+            try {
+                Intent intent = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(android.net.Uri.parse("package:" + activity.getPackageName()));
+                activity.startActivity(intent);
+            } catch (Exception ignored) { }
+        }));
+    }
+
     private boolean hasConnectPermission() {
         return Build.VERSION.SDK_INT < 31 || activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
     }
 
     private void showDevices() {
         if (!visible || root == null || adapter == null || !hasConnectPermission()) return;
-        // Keep the title and action buttons; replace only the dynamic device results.
-        while (root.getChildCount() > 4) root.removeViewAt(4);
+        if (results == null) return;
+        results.removeAllViews();
         try {
             if (!adapter.isEnabled()) {
-                ui.card(root, "Bluetooth", "متوقف", "فعّل Bluetooth لعرض السماعات.");
+                ui.card(results, "Bluetooth", "متوقف", "فعّل Bluetooth لعرض السماعات.");
                 return;
             }
             Set<String> connected = new HashSet<>();
@@ -99,19 +117,19 @@ class BluetoothPage extends Page {
                 if (name != null && name.toLowerCase(Locale.ROOT).contains("airpods")) matches.add(device);
             }
             if (matches.isEmpty()) {
-                ui.card(root, "لم يتم العثور على AirPods", "لا توجد سماعة مقترنة باسم AirPods", "ضع السماعة في وضع الاقتران، ثم اربطها من إعدادات Bluetooth وأعد التحديث.");
+                ui.card(results, "لم يتم العثور على AirPods", "لا توجد سماعة مقترنة باسم AirPods", "ضع السماعة في وضع الاقتران، ثم اربطها من إعدادات Bluetooth وأعد التحديث.");
                 return;
             }
             for (BluetoothDevice device : matches) {
                 String name = device.getName();
                 boolean isConnected = connected.contains(device.getAddress());
-                ui.card(root, name, isConnected ? "متصلة الآن" : "مقترنة • غير متصلة",
+                ui.card(results, name, isConnected ? "متصلة الآن" : "مقترنة • غير متصلة",
                         "Bluetooth • " + (isConnected ? "اتصال صوتي نشط" : "لم يظهر اتصال صوتي نشط"));
             }
         } catch (SecurityException e) {
-            ui.card(root, "الإذن مطلوب", "تعذر قراءة الأجهزة", "اسمح بإذن الأجهزة القريبة ثم أعد فتح الصفحة.");
+            ui.card(results, "الإذن مطلوب", "تعذر قراءة الأجهزة", "اسمح بإذن الأجهزة القريبة ثم أعد فتح الصفحة.");
         } catch (RuntimeException e) {
-            ui.card(root, "تعذر الفحص", "حدث خطأ أثناء قراءة Bluetooth", "جرّب تحديث القائمة أو فتح إعدادات Bluetooth.");
+            ui.card(results, "تعذر الفحص", "حدث خطأ أثناء قراءة Bluetooth", "جرّب تحديث القائمة أو فتح إعدادات Bluetooth.");
         }
     }
 
