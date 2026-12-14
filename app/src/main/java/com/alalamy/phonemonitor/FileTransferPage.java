@@ -455,6 +455,7 @@ public class FileTransferPage {
             return;
         }
         if (!bluetooth.isEnabled()) {
+            pendingPermissionAction = 2;
             activity.startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), ENABLE_BT);
             return;
         }
@@ -482,6 +483,7 @@ public class FileTransferPage {
             return;
         }
         if (!bluetooth.isEnabled()) {
+            pendingPermissionAction = 3;
             activity.startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), ENABLE_BT);
             return;
         }
@@ -557,12 +559,15 @@ public class FileTransferPage {
 
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == ENABLE_BT) {
+            int resumeAction = pendingPermissionAction;
+            pendingPermissionAction = 0;
             if (resultCode == Activity.RESULT_OK) {
-                setStatus("Bluetooth مفعّل. جارٍ استكمال البحث عن الأجهزة…");
-                if (pendingSendCategory != null) startBluetoothDiscovery();
+                setStatus("Bluetooth مفعّل. جارٍ استكمال العملية…");
+                if (resumeAction == 3) startBluetoothServer();
+                else if (resumeAction == 2 || pendingSendCategory != null) startBluetoothDiscovery();
                 else setStatus("Bluetooth مفعّل. يمكنك بدء البحث أو استقبال الملفات.");
             } else {
-                setStatus("لم يتم تفعيل Bluetooth؛ البحث عبر Bluetooth متوقف.");
+                setStatus("لم يتم تفعيل Bluetooth؛ لم يبدأ البحث أو الاستقبال.");
             }
             return;
         }
