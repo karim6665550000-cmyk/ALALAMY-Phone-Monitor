@@ -68,6 +68,12 @@ final class FeatureIconDrawable extends Drawable {
                 rect(canvas,6,9,42,39,4); line(canvas,6,18,42,18); rect(canvas,29,24,37,33,2); break;
             case "battery":
                 rect(canvas,7,13,39,36,4); rect(canvas,39,20,43,29,1); path(canvas,25,16,18,26,25,26,21,33,31,22,24,22); break;
+            case "wifi-security":
+                path(canvas,5,18,11,13,18,9,24,8,30,9,37,13,43,18);
+                path(canvas,13,26,18,22,24,20,30,22,35,26);
+                path(canvas,20,34,24,31,28,34); circle(canvas,24,40,1.5f);
+                path(canvas,24,2,38,8,36,25,24,44,12,25,10,8,24,2);
+                path(canvas,18,23,22,27,30,18); break;
             case "wifi":
                 path(canvas,5,18,11,13,18,9,24,8,30,9,37,13,43,18);
                 path(canvas,13,26,18,22,24,20,30,22,35,26); path(canvas,20,34,24,31,28,34); circle(canvas,24,40,1.5f); break;
