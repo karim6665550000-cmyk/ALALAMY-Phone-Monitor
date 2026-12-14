@@ -38,7 +38,8 @@ import android.provider.OpenableColumns;
 
 public class MainActivity extends Activity {
     private Uri pendingIncomingFile;
-    private FileTransferPage fileTransferPage;\n    private AirPodsPage airPodsPage;
+    private FileTransferPage fileTransferPage;
+    private AirPodsPage airPodsPage;
     private static final int SAVE_INCOMING_FILE = 7102;
     private final int bg = Color.rgb(7, 11, 19);
     private final int panel = Color.rgb(17, 25, 39);
@@ -111,7 +112,12 @@ public class MainActivity extends Activity {
         }
     }
 
-    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {\n        super.onRequestPermissionsResult(requestCode, permissions, grantResults);\n        if (airPodsPage != null) airPodsPage.onRequestPermissionsResult(requestCode, permissions, grantResults);\n    }\n\n    @Override public void onBackPressed() {
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (airPodsPage != null) airPodsPage.onRequestPermissionsResult(requestCode, permissions, grantResults);
+    }
+
+    @Override public void onBackPressed() {
         new AlertDialog.Builder(this)
                 .setTitle("تأكيد الخروج")
                 .setMessage("هل تريد الخروج من تطبيق العالمي؟")
