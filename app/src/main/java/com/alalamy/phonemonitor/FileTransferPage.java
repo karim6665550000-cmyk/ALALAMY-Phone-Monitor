@@ -82,47 +82,133 @@ public class FileTransferPage {
 
     public FileTransferPage(Activity activity) { this.activity = activity; }
 
+    private LinearLayout screenRoot;
+    private LinearLayout pageContent;
+
     public void show() {
         closed = false;
-        LinearLayout root = new LinearLayout(activity);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(18), dp(18), dp(18), dp(18));
-        root.setBackgroundColor(Color.rgb(7,11,19));
+        screenRoot = new LinearLayout(activity);
+        screenRoot.setOrientation(LinearLayout.VERTICAL);
+        screenRoot.setPadding(dp(18), dp(18), dp(18), dp(18));
+        screenRoot.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0xff171923, 0xff08090e, 0xff030407}));
+        pageContent = new LinearLayout(activity);
+        pageContent.setOrientation(LinearLayout.VERTICAL);
+        pageContent.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         ScrollView scroll = new ScrollView(activity);
         scroll.setFillViewport(true);
-        LinearLayout content = new LinearLayout(activity);
-        content.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(content);
-
-        addText(content, "نسخ الهاتف • Phone Clone", 23, Color.WHITE, true);
-        addText(content, "انقل صورك وفيديوهاتك ومستنداتك بين الهاتفين مباشرة وبسرعة Wi-Fi", 13, 0xff9aaabe, false);
-        status = addText(content, "الحالة: غير متصل", 14, 0xff00d6c0, true);
-        progressText = addText(content, "جاهز للاتصال", 12, 0xff9aaabe, false);
-
-        addButton(content, "بحث عن أجهزة Wi-Fi Direct", () -> startWifiDiscovery());
-        addButton(content, "بحث عن أجهزة Bluetooth", () -> startBluetoothDiscovery());
-        addButton(content, "ابدأ استقبال عبر Bluetooth", () -> startBluetoothServer());
-        addButton(content, "استقبال عبر Wi-Fi Direct", () -> startWifiServerIfOwner());
-
-        addText(content, "الأجهزة القريبة", 17, Color.WHITE, true);
-        deviceList = new LinearLayout(activity);
-        deviceList.setOrientation(LinearLayout.VERTICAL);
-        content.addView(deviceList);
-        addButton(content, "نسخ الصور والفيديو والصوت", () -> chooseFiles("media"));
-        addButton(content, "نسخ جهات الاتصال", () -> exportContacts());
-        addButton(content, "نسخ المستندات والملفات", () -> chooseFiles("documents"));
-        addButton(content, "اختيار كل أنواع الملفات", () -> chooseFiles("all"));
-        addButton(content, "قطع الاتصال", () -> disconnect());
-        addText(content, "يتم النقل مباشرة بين الجهازين بعد الاتصال. الملفات المستلمة لا تُفتح تلقائيًا؛ ستختار مكان حفظها بنفسك.", 12, 0xff9aaabe, false);
-
-        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-        dialog = new AlertDialog.Builder(activity).setTitle("فخرى العالمى • نقل الملفات")
-                .setView(root).setNegativeButton("إغلاق", (d,w) -> cleanup()).create();
+        scroll.setClipToPadding(false);
+        scroll.addView(pageContent);
+        screenRoot.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        dialog = new AlertDialog.Builder(activity).setTitle("فخرى العالمى • EasyShare")
+                .setView(screenRoot).setNegativeButton("إغلاق", (d,w) -> cleanup()).create();
         dialog.setOnDismissListener(d -> cleanup());
         dialog.show();
-        dialog.getWindow().setLayout(-1, (int)(activity.getResources().getDisplayMetrics().heightPixels * 0.88f));
+        dialog.getWindow().setLayout(-1, (int)(activity.getResources().getDisplayMetrics().heightPixels * 0.90f));
+        showLanding();
         setupWifiDirect();
         setupBluetoothReceiver();
+    }
+
+    private void showLanding() {
+        pageContent.removeAllViews();
+        LinearLayout top = new LinearLayout(activity);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        TextView brand = label("ALALAMY", 27, Color.WHITE, true);
+        brand.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        top.addView(brand, new LinearLayout.LayoutParams(0, dp(58), 1));
+        TextView mark = label("⋮     ▣     ◉", 23, 0xffd9e0ec, true);
+        mark.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        top.addView(mark, new LinearLayout.LayoutParams(-2, dp(58)));
+        pageContent.addView(top);
+        TextView eyebrow = label("نقل البيانات • مشاركة سريعة بين الأجهزة", 13, 0xffaeb8c9, false);
+        eyebrow.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams ep = matchWrap(); ep.topMargin = dp(145);
+        pageContent.addView(eyebrow, ep);
+        TextView headline = label("انقل بياناتك بكفاءة بين الأجهزة.", 25, Color.WHITE, true);
+        headline.setGravity(Gravity.RIGHT);
+        headline.setLineSpacing(dp(5), 1f);
+        LinearLayout.LayoutParams hp = matchWrap(); hp.topMargin = dp(12); hp.bottomMargin = dp(30);
+        pageContent.addView(headline, hp);
+        addFeatureCard("استنساخ الجهاز", "ترحيل الصور والفيديو وجهات الاتصال والملفات",
+                0xff04c6d0, 0xff00aebc, "⟲", () -> showCloneOptions());
+        addFeatureCard("نقل الملفات", "إرسال واستقبال الملفات بين هاتفين",
+                0xff91a7ff, 0xff718be9, "‹", () -> showTransferWorkspace());
+        TextView footer = label("فخرى العالمى  •  نقل مباشر بعد موافقة الطرفين", 11, 0xff78869a, false);
+        footer.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams fp = matchWrap(); fp.topMargin = dp(24);
+        pageContent.addView(footer, fp);
+    }
+
+    private void addFeatureCard(String title, String subtitle, int first, int second,
+                                String symbol, Runnable action) {
+        LinearLayout card = new LinearLayout(activity);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(22), dp(20), dp(22), dp(20));
+        GradientDrawable bg = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{first, second});
+        bg.setCornerRadius(dp(28));
+        card.setBackground(bg);
+        card.setElevation(dp(5));
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setOnClickListener(v -> action.run());
+        TextView arrow = label(symbol, 25, Color.WHITE, true);
+        arrow.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        card.addView(arrow, new LinearLayout.LayoutParams(-1, dp(34)));
+        TextView name = label(title, 25, Color.WHITE, true);
+        name.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams np = matchWrap(); np.topMargin = dp(8);
+        card.addView(name, np);
+        TextView detail = label(subtitle, 13, 0xfff0f5ff, false);
+        detail.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams detailParams = matchWrap(); detailParams.topMargin = dp(7);
+        card.addView(detail, detailParams);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, dp(148));
+        cp.bottomMargin = dp(18);
+        pageContent.addView(card, cp);
+    }
+
+    private void showCloneOptions() {
+        String[] options = {"الصور والفيديو والصوت", "جهات الاتصال", "المستندات والملفات", "كل أنواع الملفات"};
+        new AlertDialog.Builder(activity).setTitle("استنساخ الجهاز")
+                .setMessage("اختَر البيانات التي تريد إرسالها. لا يشمل ذلك بيانات التطبيقات الخاصة أو كلمات المرور.")
+                .setItems(options, (d, which) -> {
+                    if (which == 0) chooseFiles("media");
+                    else if (which == 1) exportContacts();
+                    else if (which == 2) chooseFiles("documents");
+                    else chooseFiles("all");
+                }).setNegativeButton("إلغاء", null).show();
+    }
+
+    private void showTransferWorkspace() {
+        pageContent.removeAllViews();
+        TextView back = label("‹   الرئيسية", 15, 0xff00d6c0, true);
+        back.setGravity(Gravity.RIGHT);
+        back.setPadding(0, dp(8), 0, dp(14));
+        back.setOnClickListener(v -> showLanding());
+        pageContent.addView(back);
+        addText(pageContent, "نقل الملفات", 25, Color.WHITE, true);
+        addText(pageContent, "اتصل بالهاتف الآخر أولاً، ثم اختر الملفات للإرسال.", 13, 0xff9aaabe, false);
+        status = addText(pageContent, "الحالة: غير متصل", 14, 0xff00d6c0, true);
+        progressText = addText(pageContent, "جاهز للاتصال", 12, 0xff9aaabe, false);
+        addText(pageContent, "الاتصال بالأجهزة", 17, Color.WHITE, true);
+        addButton(pageContent, "بحث عن أجهزة Wi-Fi Direct", () -> startWifiDiscovery());
+        addButton(pageContent, "بحث عن أجهزة Bluetooth", () -> startBluetoothDiscovery());
+        addButton(pageContent, "ابدأ استقبال عبر Bluetooth", () -> startBluetoothServer());
+        addButton(pageContent, "استقبال عبر Wi-Fi Direct", () -> startWifiServerIfOwner());
+        addText(pageContent, "الأجهزة القريبة", 17, Color.WHITE, true);
+        deviceList = new LinearLayout(activity);
+        deviceList.setOrientation(LinearLayout.VERTICAL);
+        pageContent.addView(deviceList);
+        addText(pageContent, "إرسال البيانات", 17, Color.WHITE, true);
+        addButton(pageContent, "نسخ الصور والفيديو والصوت", () -> chooseFiles("media"));
+        addButton(pageContent, "نسخ جهات الاتصال", () -> exportContacts());
+        addButton(pageContent, "نسخ المستندات والملفات", () -> chooseFiles("documents"));
+        addButton(pageContent, "اختيار كل أنواع الملفات", () -> chooseFiles("all"));
+        addButton(pageContent, "قطع الاتصال", () -> disconnect());
+        addText(pageContent, "النقل يتم مباشرة بين الجهازين. الملفات المستلمة لا تُفتح تلقائيًا، ويمكنك اختيار مكان حفظها.", 12, 0xff9aaabe, false);
         refreshDevices();
     }
 
