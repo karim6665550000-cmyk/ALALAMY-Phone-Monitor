@@ -459,7 +459,12 @@ public class FileTransferPage {
                 setStatus("تم الاتصال عبر Wi-Fi Direct");
                 openPendingSend(pendingSendCategory);
                 receiveFrom(socket.getInputStream());
-            } catch (Exception e) { setStatus("تعذر فتح قناة Wi-Fi Direct؛ جرّب استقبال Wi-Fi على الهاتف الآخر."); }
+            } catch (Exception e) {
+                setStatus("تعذر فتح قناة Wi-Fi Direct: " + (e.getMessage() == null ? "خطأ اتصال" : e.getMessage()));
+            } finally {
+                try { if (activeSocket != null && !activeSocket.isConnected()) activeSocket.close(); } catch (Exception ignored) { }
+                if (activeSocket != null && activeSocket.isClosed()) activeSocket = null;
+            }
         }, "alalamy-wifi-client").start();
     }
 
@@ -588,7 +593,12 @@ public class FileTransferPage {
                 setStatus("متصل عبر Bluetooth مع " + safeName(device));
                 openPendingSend(pendingSendCategory);
                 receiveFrom(socket.getInputStream());
-            } catch (Exception e) { setStatus("تعذر الاتصال. تأكد من تشغيل الاستقبال على الهاتف الآخر واقتران الجهازين."); }
+            } catch (Exception e) {
+                setStatus("تعذر اتصال Bluetooth: " + (e.getMessage() == null ? "خطأ اتصال" : e.getMessage()));
+            } finally {
+                try { if (activeBluetoothSocket != null && !activeBluetoothSocket.isConnected()) activeBluetoothSocket.close(); } catch (Exception ignored) { }
+                if (activeBluetoothSocket != null && !activeBluetoothSocket.isConnected()) activeBluetoothSocket = null;
+            }
         }, "alalamy-bt-client").start();
     }
 
@@ -860,7 +870,18 @@ public class FileTransferPage {
                 main.post(() -> askSaveReceived());
                 receiveDecision.await();
             }
-        } catch (Exception e) { if (!closed) setStatus("انتهى الاستقبال أو انقطع الاتصال: " + e.getMessage()); }
+        } catch (Exception e) {
+            if (!closed) setStatus("انتهى الاستقبال أو انقطع الاتصال: " + e.getMessage());
+        } finally {
+            // Release the old stream/socket so the next connection can be established.
+            try { if (activeSocket != null && activeSocket.isClosed()) activeSocket = null; } catch (Exception ignored) { }
+            try {
+                if (activeBluetoothSocket != null && !activeBluetoothSocket.isConnected()) {
+                    activeBluetoothSocket.close();
+                    activeBluetoothSocket = null;
+                }
+            } catch (Exception ignored) { }
+        }
     }
 
     private void askSaveReceived() {
