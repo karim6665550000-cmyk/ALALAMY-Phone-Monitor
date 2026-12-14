@@ -431,9 +431,9 @@ public class FileTransferPage {
 
     private void startQrScanner() {
         try {
-            com.journeyapps.barcodescanner.IntentIntegrator integrator =
-                    new com.journeyapps.barcodescanner.IntentIntegrator(activity);
-            integrator.setDesiredBarcodeFormats(com.journeyapps.barcodescanner.IntentIntegrator.QR_CODE);
+            com.google.zxing.integration.android.IntentIntegrator integrator =
+                    new com.google.zxing.integration.android.IntentIntegrator(activity);
+            integrator.setDesiredBarcodeFormats(com.google.zxing.integration.android.IntentIntegrator.QR_CODE);
             integrator.setPrompt("وجّه الكاميرا إلى رمز الاستقبال في الهاتف الآخر");
             integrator.setBeepEnabled(false);
             integrator.setOrientationLocked(true);
@@ -738,9 +738,9 @@ public class FileTransferPage {
     }
 
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (requestCode == com.journeyapps.barcodescanner.IntentIntegrator.REQUEST_CODE) {
+        if (requestCode == com.google.zxing.integration.android.IntentIntegrator.REQUEST_CODE) {
             com.journeyapps.barcodescanner.IntentResult scan =
-                    com.journeyapps.barcodescanner.IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
+                    com.google.zxing.integration.android.IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
             if (scan != null) {
                 if (scan.getContents() != null) handleScannedQr(scan.getContents());
                 else setStatus("تم إلغاء قراءة رمز QR.");
