@@ -58,6 +58,12 @@ final class RamMonitorPage {
         Button refresh = new Button(activity);
         refresh.setText("تحديث القياس");
         refresh.setAllCaps(false);
+        refresh.setTextColor(Color.WHITE);
+        refresh.setTextSize(14);
+        GradientDrawable buttonShape = new GradientDrawable();
+        buttonShape.setColor(Color.rgb(0, 145, 150));
+        buttonShape.setCornerRadius(dp(14));
+        refresh.setBackground(buttonShape);
         refresh.setOnClickListener(v -> update());
         LinearLayout.LayoutParams bp = params();
         bp.topMargin = dp(12);
