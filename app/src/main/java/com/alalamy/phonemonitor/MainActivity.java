@@ -1,6 +1,7 @@
 package com.alalamy.phonemonitor;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
@@ -46,6 +47,16 @@ public class MainActivity extends Activity {
         }
         buildScreen();
         refresh();
+    }
+
+    @Override public void onBackPressed() {
+        new AlertDialog.Builder(this)
+                .setTitle("تأكيد الخروج")
+                .setMessage("هل تريد الخروج من تطبيق العالمي؟")
+                .setPositiveButton("خروج", (dialog, which) -> finish())
+                .setNegativeButton("إلغاء", (dialog, which) -> dialog.dismiss())
+                .setCancelable(true)
+                .show();
     }
 
     @Override protected void onResume() {
