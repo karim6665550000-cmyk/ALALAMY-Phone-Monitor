@@ -356,6 +356,11 @@ public class FileTransferPage {
             return;
         }
         setStatus("جارٍ تجهيز استقبال Wi-Fi Direct…");
+        createReceiverGroup(0);
+    }
+
+    private void createReceiverGroup(int retry) {
+        if (closed || wifiManager == null || wifiChannel == null) return;
         wifiManager.createGroup(wifiChannel, new WifiP2pManager.ActionListener() {
             @Override public void onSuccess() {
                 setStatus("الهاتف جاهز للاستقبال عبر Wi-Fi Direct. ابحث عنه من الهاتف الآخر.");
@@ -366,7 +371,25 @@ public class FileTransferPage {
                     if (info != null && info.groupFormed && info.isGroupOwner) {
                         setStatus("الهاتف جاهز للاستقبال عبر Wi-Fi Direct.");
                         startTcpServer();
-                    } else setStatus("تعذر تشغيل استقبال Wi-Fi Direct (رمز " + reason + "). جرّب Bluetooth أو افصل اتصال Wi-Fi Direct قديم.");
+                        return;
+                    }
+                    if (reason == 2 && retry == 0) {
+                        setStatus("خدمة Wi-Fi Direct مشغولة؛ جارٍ إنهاء الاتصال السابق وإعادة المحاولة…");
+                        wifiManager.removeGroup(wifiChannel, new WifiP2pManager.ActionListener() {
+                            @Override public void onSuccess() {
+                                main.postDelayed(() -> createReceiverGroup(1), 1200);
+                            }
+                            @Override public void onFailure(int removeReason) {
+                                main.postDelayed(() -> createReceiverGroup(1), 1800);
+                            }
+                        });
+                    } else if (reason == 2) {
+                        setStatus("Wi-Fi Direct ما زالت مشغولة. افصل أي اتصال Wi-Fi Direct قديم من إعدادات الهاتف ثم أعد المحاولة.");
+                    } else if (reason == 1) {
+                        setStatus("هذا الهاتف لا يدعم Wi-Fi Direct. استخدم استقبال Bluetooth.");
+                    } else {
+                        setStatus("تعذر تشغيل استقبال Wi-Fi Direct (رمز " + reason + "). تأكد من تشغيل Wi-Fi ثم أعد المحاولة.");
+                    }
                 });
             }
         });
