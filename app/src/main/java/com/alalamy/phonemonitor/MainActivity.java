@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
         brand.setGravity(Gravity.RIGHT);
         TextView tagline = label("مركز العناية الذكية بالهاتف", 14, muted, false);
         tagline.setGravity(Gravity.RIGHT);
-        TextView edition = label("ALALAMY PHONE CARE  •  1.3.0", 10, accent, true);
+        TextView edition = label("ALALAMY PHONE CARE  •  1.3.1", 10, accent, true);
         edition.setGravity(Gravity.RIGHT);
         header.addView(brand);
         header.addView(tagline);
