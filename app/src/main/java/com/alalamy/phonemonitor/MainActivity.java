@@ -38,6 +38,7 @@ import android.provider.OpenableColumns;
 
 public class MainActivity extends Activity {
     private Uri pendingIncomingFile;
+    private FileTransferPage fileTransferPage;
     private static final int SAVE_INCOMING_FILE = 7102;
     private final int bg = Color.rgb(7, 11, 19);
     private final int panel = Color.rgb(17, 25, 39);
@@ -60,7 +61,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == 7101) new FileTransferPage(this).onActivityResult(requestCode, resultCode, data);
+        if (fileTransferPage != null) fileTransferPage.onActivityResult(requestCode, resultCode, data);
         if (requestCode == SAVE_INCOMING_FILE && resultCode == RESULT_OK && data != null && data.getData() != null) {
             copyIncomingFile(data.getData());
         }
@@ -120,6 +121,11 @@ public class MainActivity extends Activity {
                 .show();
     }
 
+
+    private void openFileTransfer() {
+        fileTransferPage = new FileTransferPage(this);
+        fileTransferPage.show();
+    }
 
     private void buildScreen() {
         ScrollView scroll = new ScrollView(this);
@@ -229,7 +235,7 @@ public class MainActivity extends Activity {
                 "report", "تقرير الهاتف", "مشاركة حالة الجهاز", Color.rgb(245, 155, 0),
                 this::shareReport);
         addSingleToolRow(page, "files", "نقل الملفات", "إرسال واستقبال عبر Bluetooth وWi-Fi",
-                Color.rgb(0, 190, 210), () -> new FileTransferPage(this).show());
+                Color.rgb(0, 190, 210), () -> openFileTransfer());
         addSingleToolRow(page, "guard", "الحارس الذكي", "فحص الأمان والخصوصية",
                 Color.rgb(0, 220, 220), () -> new GuardPage(this).show());
         addSingleToolRow(page, "phone", "حالة الهاتف", "تفاصيل الجهاز والبطارية",
