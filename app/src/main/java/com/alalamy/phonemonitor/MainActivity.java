@@ -124,7 +124,8 @@ public class MainActivity extends Activity {
         ring.setStroke(dp(7), Color.rgb(151, 220, 255));
         cleanCircle.setBackground(ring);
         cleanCircle.setElevation(dp(8));
-        cleanCircle.setOnClickListener(v -> new CleanerPage(this).show());
+        cleanCircle.setOnClickListener(v -> DiagnosticLaunch.show(MainActivity.this,
+                "منظف الهاتف", () -> new CleanerPage(MainActivity.this).show()));
         hero.addView(cleanCircle, ringParams);
         page.addView(hero, matchWrap());
 
@@ -248,7 +249,7 @@ public class MainActivity extends Activity {
         card.setElevation(dp(2));
         card.setClickable(true);
         card.setFocusable(true);
-        card.setOnClickListener(v -> action.run());
+        card.setOnClickListener(v -> DiagnosticLaunch.show(MainActivity.this, title, action));
 
         LinearLayout iconTile = new LinearLayout(this);
         iconTile.setGravity(Gravity.CENTER);
