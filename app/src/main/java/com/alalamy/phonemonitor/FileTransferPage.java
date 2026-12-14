@@ -373,6 +373,7 @@ public class FileTransferPage {
                         } finally { cursor.close(); }
                     }
                     if (size < 0) throw new java.io.IOException("تعذر تحديد حجم الملف: " + name);
+                    final String fileName = name;
                     OutputStream raw = activeBluetoothSocket != null && activeBluetoothSocket.isConnected()
                             ? activeBluetoothSocket.getOutputStream() : activeSocket.getOutputStream();
                     DataOutputStream out = new DataOutputStream(raw);
@@ -383,7 +384,7 @@ public class FileTransferPage {
                         while ((count = in.read(buffer)) != -1) {
                             out.write(buffer, 0, count); sent += count;
                             final long current = sent; final long total = size;
-                            main.post(() -> progressText.setText("إرسال " + name + " • " + human(current) + " / " + human(total)));
+                            main.post(() -> progressText.setText("إرسال " + fileName + " • " + human(current) + " / " + human(total)));
                         }
                         out.flush();
                     }
