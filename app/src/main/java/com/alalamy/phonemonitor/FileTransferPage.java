@@ -98,7 +98,7 @@ public class FileTransferPage {
         deviceList = new LinearLayout(activity);
         deviceList.setOrientation(LinearLayout.VERTICAL);
         content.addView(deviceList);
-        addButton(content, "إرسال ملف أو مجموعة ملفات", () -> chooseFiles());
+        addButton(content, "إرسال ملف", () -> chooseFiles());
         addButton(content, "قطع الاتصال", () -> disconnect());
         addText(content, "يتم النقل مباشرة بين الجهازين بعد الاتصال. الملفات المستلمة لا تُفتح تلقائيًا؛ ستختار مكان حفظها بنفسك.", 12, 0xff9aaabe, false);
 
@@ -337,7 +337,7 @@ public class FileTransferPage {
         }
         Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         pick.setType("*/*");
-        pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
         pick.addCategory(Intent.CATEGORY_OPENABLE);
         activity.startActivityForResult(pick, PICK_SEND);
     }
