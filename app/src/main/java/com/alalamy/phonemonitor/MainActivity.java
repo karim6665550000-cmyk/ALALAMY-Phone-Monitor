@@ -192,7 +192,7 @@ public class MainActivity extends Activity {
         hero.addView(heroDesc, descP);
 
         Button scan = new Button(this);
-        scan.setText("ابدأ الفحص الذكي  ›");
+        scan.setText("ابدأ فحص التخزين  ›");
         scan.setTextSize(13);
         scan.setTextColor(Color.WHITE);
         scan.setAllCaps(false);
@@ -200,7 +200,7 @@ public class MainActivity extends Activity {
         scan.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.argb(45,255,255,255)),
                 rounded(Color.rgb(0, 167, 166), 14), null));
         scan.setOnClickListener(v -> DiagnosticLaunch.show(MainActivity.this,
-                "الفحص الذكي", () -> new CleanerPage(MainActivity.this).show()));
+                "فحص التخزين", () -> new CleanerPage(MainActivity.this).show()));
         LinearLayout.LayoutParams scanP = new LinearLayout.LayoutParams(-1, dp(48));
         scanP.topMargin = dp(16);
         hero.addView(scan, scanP);
@@ -350,7 +350,7 @@ public class MainActivity extends Activity {
                 "clean", "منظف الهاتف", "تنظيف آمن للتخزين", Color.rgb(0, 145, 235),
                 () -> new CleanerPage(this).show(),
                 "battery", "توفير البطارية", "إعدادات الطاقة", Color.rgb(245, 105, 45),
-                () -> new BatteryDiagnosticsPage(this).show());
+                () -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_SETTINGS));
         addToolRow(page,
                 "files", "إدارة الملفات", "استعراض ملفات الجهاز", Color.rgb(0, 170, 125),
                 () -> { fileManagerPage = new FileManagerPage(this); fileManagerPage.show(); },
