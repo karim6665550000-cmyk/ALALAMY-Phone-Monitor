@@ -120,11 +120,11 @@ public class FileTransferPage {
         wifiReceiver = new BroadcastReceiver() {
             @Override public void onReceive(Context context, Intent intent) {
                 String action = intent.getAction();
-                if (WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION) {
+                if (WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION.equals(action)) {
                     if (hasWifiPermission()) wifiManager.requestPeers(wifiChannel, peers -> showWifiPeers(peers));
-                } else if (WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION) {
+                } else if (WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION.equals(action)) {
                     if (hasWifiPermission()) wifiManager.requestConnectionInfo(wifiChannel, info -> onWifiConnection(info));
-                } else if (WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION) {
+                } else if (WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION.equals(action)) {
                     int state = intent.getIntExtra(WifiP2pManager.EXTRA_WIFI_STATE, -1);
                     setStatus(state == WifiP2pManager.WIFI_P2P_STATE_ENABLED ? "Wi-Fi Direct جاهز" : "فعّل Wi-Fi من إعدادات الهاتف");
                 }
@@ -188,7 +188,8 @@ public class FileTransferPage {
     private void startTcpServer() {
         if (serverThread != null && serverThread.isAlive()) return;
         serverThread = new Thread(() -> {
-            try (java.net.ServerSocket server = new java.net.ServerSocket(PORT)) {\n                listeningTcpServer = server;
+            try (java.net.ServerSocket server = new java.net.ServerSocket(PORT)) {
+                listeningTcpServer = server;
                 setStatus("بانتظار ملف عبر Wi-Fi Direct…");
                 while (!closed) {
                     Socket socket = server.accept();
@@ -281,7 +282,8 @@ public class FileTransferPage {
         discoverable.putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300);
         activity.startActivity(discoverable);
         new Thread(() -> {
-            try (BluetoothServerSocket server = bluetooth.listenUsingRfcommWithServiceRecord("ALALAMY Phone Transfer", BT_UUID)) {\n                listeningBluetoothServer = server;
+            try (BluetoothServerSocket server = bluetooth.listenUsingRfcommWithServiceRecord("ALALAMY Phone Transfer", BT_UUID)) {
+                listeningBluetoothServer = server;
                 setStatus("Bluetooth جاهز • افتح البحث من الهاتف الآخر واختر هذا الجهاز");
                 BluetoothSocket socket = server.accept();
                 activeBluetoothSocket = socket;
@@ -456,7 +458,10 @@ public class FileTransferPage {
     }
 
     private void cleanup() {
-        closed=true;\n        try { if (listeningBluetoothServer != null) listeningBluetoothServer.close(); } catch (Exception ignored) {}\n        try { if (listeningTcpServer != null) listeningTcpServer.close(); } catch (Exception ignored) {}\n        disconnect();
+        closed=true;
+        try { if (listeningBluetoothServer != null) listeningBluetoothServer.close(); } catch (Exception ignored) {}
+        try { if (listeningTcpServer != null) listeningTcpServer.close(); } catch (Exception ignored) {}
+        disconnect();
         try { if (bluetooth != null && bluetooth.isDiscovering() && hasBtPermission()) bluetooth.cancelDiscovery(); } catch (Exception ignored) {}
         try { if (wifiReceiverRegistered) activity.unregisterReceiver(wifiReceiver); } catch (Exception ignored) {}
         try { if (btReceiverRegistered) activity.unregisterReceiver(btReceiver); } catch (Exception ignored) {}
