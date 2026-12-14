@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.ActivityManager;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.net.ConnectivityManager;
@@ -20,6 +21,7 @@ import android.provider.Settings;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -100,7 +102,7 @@ public class MainActivity extends Activity {
 
         LinearLayout.LayoutParams ringParams = new LinearLayout.LayoutParams(dp(224), dp(224));
         ringParams.topMargin = dp(26);
-        TextView cleanCircle = label("ملفات غير مهمة\n\nينظف", 24, Color.WHITE, true);
+        TextView cleanCircle = label("ابدأ العناية\nبهاتفك", 24, Color.WHITE, true);
         cleanCircle.setGravity(Gravity.CENTER);
         GradientDrawable ring = new GradientDrawable();
         ring.setShape(GradientDrawable.OVAL);
@@ -108,17 +110,18 @@ public class MainActivity extends Activity {
         ring.setStroke(dp(7), Color.rgb(151, 220, 255));
         cleanCircle.setBackground(ring);
         cleanCircle.setElevation(dp(8));
+        cleanCircle.setContentDescription("ابدأ فحص وتنظيف الملفات المؤقتة الآمن");
+        cleanCircle.setClickable(true);
+        cleanCircle.setFocusable(true);
         cleanCircle.setOnClickListener(v -> DiagnosticLaunch.show(MainActivity.this,
                 "منظف الهاتف", () -> new CleanerPage(MainActivity.this).show()));
         hero.addView(cleanCircle, ringParams);
-        page.addView(hero, matchWrap());
-
-        LinearLayout content = new LinearLayout(this);
+        TextView heroHint = label("فحص آمن • أدوات مستقلة • تقارير واضحة", 12, Color.rgb(220, 239, 255), false);\n        heroHint.setGravity(Gravity.CENTER);\n        LinearLayout.LayoutParams heroHintParams = matchWrap();\n        heroHintParams.topMargin = dp(14);\n        hero.addView(heroHint, heroHintParams);\n        page.addView(hero, matchWrap());\n\n        LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(16), dp(20), dp(16), dp(28));
         content.setBackgroundColor(bg);
 
-        TextView toolsTitle = label("أدوات الهاتف", 19, white, true);
+        TextView toolsTitle = label("أدوات العناية بالهاتف", 19, white, true);
         toolsTitle.setGravity(Gravity.RIGHT);
         LinearLayout.LayoutParams tp = matchWrap();
         tp.topMargin = dp(18);
@@ -126,7 +129,7 @@ public class MainActivity extends Activity {
         content.addView(toolsTitle, tp);
         addToolGrid(content);
 
-        TextView footer = label("ALALAMY PHONE CARE • فخرى العالمى", 11,
+        TextView footer = label("ALALAMY PHONE CARE • فخرى العالمى • الإصدار 1.4.0", 11,
                 muted, false);
         footer.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams fp = matchWrap();
@@ -179,19 +182,56 @@ public class MainActivity extends Activity {
         page.addView(row, params);
     }
 
-    private void addSingleToolRow(LinearLayout page, String icon, String title,
+    private void addSingleToolRow(LinearLayout page, String symbol, String title,
                                   String detail, int color, Runnable action) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER);
-        row.addView(toolCard(icon, title, detail, color, action),
-                new LinearLayout.LayoutParams(0, dp(132), 1));
-        View spacer = new View(this);
-        row.addView(spacer, new LinearLayout.LayoutParams(dp(10), 1));
-        row.addView(new View(this), new LinearLayout.LayoutParams(0, dp(132), 1));
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        card.setPadding(dp(16), dp(14), dp(16), dp(14));
+        card.setBackground(new RippleDrawable(
+                ColorStateList.valueOf(Color.argb(38, 255, 255, 255)),
+                rounded(panel, 18), null));
+        card.setElevation(dp(2));
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setContentDescription(title + ". " + detail);
+        card.setOnClickListener(v -> DiagnosticLaunch.show(MainActivity.this, title, action));\n        card.setContentDescription(title + ". " + detail);
+
+        LinearLayout iconTile = new LinearLayout(this);
+        iconTile.setGravity(Gravity.CENTER);
+        GradientDrawable iconSurface = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{blend(color, 0.24f), Color.rgb(20, 31, 48)});
+        iconSurface.setCornerRadius(dp(17));
+        iconSurface.setStroke(dp(1), blend(color, 0.62f));
+        iconTile.setBackground(iconSurface);
+        PremiumIconView icon = new PremiumIconView(this, symbol, color);
+        icon.setContentDescription("أيقونة " + title);
+        iconTile.addView(icon, new LinearLayout.LayoutParams(dp(38), dp(38)));
+        card.addView(iconTile, new LinearLayout.LayoutParams(dp(62), dp(58)));
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name = label(title, 15, white, true);
+        name.setGravity(Gravity.RIGHT);
+        texts.addView(name, matchWrap());
+        TextView hint = label(detail, 11, muted, false);
+        hint.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams hp = matchWrap();
+        hp.topMargin = dp(4);
+        texts.addView(hint, hp);
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0, -2, 1);
+        textParams.setMargins(dp(12), 0, dp(12), 0);
+        card.addView(texts, textParams);
+
+        TextView arrow = label("‹", 28, color, true);
+        arrow.setGravity(Gravity.CENTER);
+        card.addView(arrow, new LinearLayout.LayoutParams(dp(24), dp(40)));
+
         LinearLayout.LayoutParams params = matchWrap();
         params.bottomMargin = dp(10);
-        page.addView(row, params);
+        page.addView(card, params);
     }
 
     private View toolCard(String symbol, String title, String detail, int color, Runnable action) {
@@ -199,7 +239,7 @@ public class MainActivity extends Activity {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setGravity(Gravity.CENTER);
         card.setPadding(dp(8), dp(12), dp(8), dp(10));
-        card.setBackground(rounded(panel, 18));
+        card.setBackground(new RippleDrawable(ColorStateList.valueOf(Color.argb(38, 255, 255, 255)), rounded(panel, 18), null));
         card.setElevation(dp(2));
         card.setClickable(true);
         card.setFocusable(true);
