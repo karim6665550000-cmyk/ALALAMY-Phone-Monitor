@@ -100,7 +100,11 @@ public class MainActivity extends Activity {
         tabs = new TextView[names.length];
         for (int i = 0; i < names.length; i++) {
             final int index = i;
-            TextView tab = makeText(names[i], 11, Ui.MUTED, true);\n            FeatureIconDrawable tabIcon = new FeatureIconDrawable(iconTypes[i], Ui.BLUE);\n            tabIcon.setBounds(0, 0, ui.dp(23), ui.dp(23));\n            tab.setCompoundDrawables(null, tabIcon, null, null);\n            tab.setCompoundDrawablePadding(ui.dp(3));
+            TextView tab = makeText(names[i], 11, Ui.MUTED, true);
+            FeatureIconDrawable tabIcon = new FeatureIconDrawable(iconTypes[i], Ui.BLUE);
+            tabIcon.setBounds(0, 0, ui.dp(23), ui.dp(23));
+            tab.setCompoundDrawables(null, tabIcon, null, null);
+            tab.setCompoundDrawablePadding(ui.dp(3));
             tab.setGravity(Gravity.CENTER);
             tab.setLineSpacing(ui.dp(2), 1.0f);
             tab.setPadding(ui.dp(5), ui.dp(7), ui.dp(5), ui.dp(7));
@@ -274,19 +278,8 @@ public class MainActivity extends Activity {
         if (ramSummary == null) return;
         ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
         if (manager == null) {
-            ramSummary.setText("RAM\nالقراءة غير متاحة");
-            return;
-        }
-        ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
-        manager.getMemoryInfo(info);
-        long total = info.totalMem;
-        long available = info.availMem;
-        long used = Math.max(0L, total - available);
-        int percent = total > 0 ? (int) Math.round(used * 100.0 / total) : 0;
-        ramSummary.setText("RAM\n" + percent + "% مستخدم
-"
-                + Ui.size(used) + " مستخدم
-" + Ui.size(available) + " متاح");
+            ramSummary.setText("RAM\n" + percent + "% مستخدم\n"
+                + Ui.size(used) + " مستخدم\n" + Ui.size(available) + " متاح");
         ramSummary.setContentDescription("استخدام الذاكرة " + percent + " بالمئة. "
                 + Ui.size(used) + " مستخدم و" + Ui.size(available) + " متاح");
     }
