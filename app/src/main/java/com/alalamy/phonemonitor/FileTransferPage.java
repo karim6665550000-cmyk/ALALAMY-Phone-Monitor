@@ -71,6 +71,7 @@ public class FileTransferPage {
     private volatile Socket activeSocket;
     private volatile BluetoothSocket activeBluetoothSocket;
     private volatile boolean closed;
+    private volatile boolean manualDisconnect;
     private Thread serverThread;
     private Thread bluetoothServerThread;
     private BluetoothServerSocket listeningBluetoothServer;
@@ -455,6 +456,7 @@ public class FileTransferPage {
                 Socket socket = new Socket();
                 socket.connect(new InetSocketAddress(host, PORT), 12000);
                 configureSocket(socket);
+                manualDisconnect = false;
                 activeSocket = socket;
                 setStatus("تم الاتصال عبر Wi-Fi Direct");
                 openPendingSend(pendingSendCategory);
@@ -462,7 +464,10 @@ public class FileTransferPage {
             } catch (Exception e) {
                 setStatus("تعذر فتح قناة Wi-Fi Direct: " + (e.getMessage() == null ? "خطأ اتصال" : e.getMessage()));
             } finally {
-                try { if (activeSocket != null && !activeSocket.isConnected()) activeSocket.close(); } catch (Exception ignored) { }
+                // A client socket remains valid after a normal file transfer because
+                // receiveFrom waits for the next file. Reaching finally means the
+                // peer closed the stream or the user disconnected: release this exact socket.
+                try { socketCloseQuietly(activeSocket); } catch (Exception ignored) { }
                 if (activeSocket != null && activeSocket.isClosed()) activeSocket = null;
             }
         }, "alalamy-wifi-client").start();
@@ -589,6 +594,7 @@ public class FileTransferPage {
             try {
                 BluetoothSocket socket = device.createRfcommSocketToServiceRecord(BT_UUID);
                 socket.connect();
+                manualDisconnect = false;
                 activeBluetoothSocket = socket;
                 setStatus("متصل عبر Bluetooth مع " + safeName(device));
                 openPendingSend(pendingSendCategory);
@@ -596,7 +602,9 @@ public class FileTransferPage {
             } catch (Exception e) {
                 setStatus("تعذر اتصال Bluetooth: " + (e.getMessage() == null ? "خطأ اتصال" : e.getMessage()));
             } finally {
-                try { if (activeBluetoothSocket != null && !activeBluetoothSocket.isConnected()) activeBluetoothSocket.close(); } catch (Exception ignored) { }
+                // isConnected() stays true even after a Bluetooth socket has been closed;
+                // always close the local socket and clear only our own reference.
+                try { if (activeBluetoothSocket != null) activeBluetoothSocket.close(); } catch (Exception ignored) { }
                 if (activeBluetoothSocket != null && !activeBluetoothSocket.isConnected()) activeBluetoothSocket = null;
             }
         }, "alalamy-bt-client").start();
@@ -871,7 +879,7 @@ public class FileTransferPage {
                 receiveDecision.await();
             }
         } catch (Exception e) {
-            if (!closed) setStatus("انتهى الاستقبال أو أغلق الطرف الآخر الاتصال: " + e.getMessage());
+            if (!closed && !manualDisconnect) setStatus("انتهى الاتصال أو أغلق الطرف الآخر القناة: " + e.getMessage());
         }
         // Do not close either transport here. A completed file is not a completed
         // session: keep the stream waiting for the next file until the user taps
@@ -937,10 +945,25 @@ public class FileTransferPage {
     }
 
     private void disconnect() {
-        try { if (activeSocket != null) activeSocket.close(); } catch (Exception ignored) {}
-        try { if (activeBluetoothSocket != null) activeBluetoothSocket.close(); } catch (Exception ignored) {}
-        activeSocket=null; activeBluetoothSocket=null;
-        setStatus("تم قطع الاتصال");
+        manualDisconnect = true;
+        Socket tcp = activeSocket;
+        BluetoothSocket bt = activeBluetoothSocket;
+        try { if (tcp != null) tcp.close(); } catch (Exception ignored) {}
+        try { if (bt != null) bt.close(); } catch (Exception ignored) {}
+        if (activeSocket == tcp) activeSocket = null;
+        if (activeBluetoothSocket == bt) activeBluetoothSocket = null;
+        // A Wi-Fi Direct group is a real radio-level peer connection too.
+        // Remove it only on this explicit user action, never after each file.
+        if (wifiManager != null && wifiChannel != null && hasWifiPermission()) {
+            try {
+                wifiManager.removeGroup(wifiChannel, new WifiP2pManager.ActionListener() {
+                    @Override public void onSuccess() { setStatus("تم قطع اتصال Wi-Fi Direct يدويًا"); }
+                    @Override public void onFailure(int reason) { setStatus("أُغلقت قناة النقل؛ تعذر إنهاء مجموعة Wi-Fi Direct (" + reason + ")"); }
+                });
+            } catch (Exception ignored) { setStatus("تم قطع الاتصال"); }
+        } else {
+            setStatus("تم قطع الاتصال يدويًا");
+        }
     }
 
     private void cleanup() {
