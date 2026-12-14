@@ -25,10 +25,13 @@ import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.text.Editable;
+import android.text.TextWatcher;
 import java.util.Locale;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -230,7 +233,30 @@ public class MainActivity extends Activity {
         sectionP.bottomMargin = dp(12);
         page.addView(section, sectionP);
 
-        addToolGrid(page);
+        EditText search = new EditText(this);
+        search.setSingleLine(true);
+        search.setTextSize(13);
+        search.setTextColor(white);
+        search.setHintTextColor(muted);
+        search.setHint("ابحث عن أداة…");
+        search.setPadding(dp(16), 0, dp(16), 0);
+        search.setCompoundDrawablePadding(dp(10));
+        search.setBackground(rounded(panel2, 15));
+        LinearLayout.LayoutParams searchP = new LinearLayout.LayoutParams(-1, dp(50));
+        searchP.bottomMargin = dp(12);
+        page.addView(search, searchP);
+
+        LinearLayout toolContainer = new LinearLayout(this);
+        toolContainer.setOrientation(LinearLayout.VERTICAL);
+        page.addView(toolContainer, matchWrap());
+        addToolGrid(toolContainer);
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                filterToolRows(toolContainer, s == null ? "" : s.toString().trim().toLowerCase(Locale.ROOT));
+            }
+            @Override public void afterTextChanged(Editable e) {}
+        });
 
         TextView footer = label("ALALAMY PHONE CARE  •  صُنع بعناية", 10, muted, false);
         footer.setGravity(Gravity.CENTER);
@@ -238,6 +264,51 @@ public class MainActivity extends Activity {
         fp.topMargin = dp(18);
         page.addView(footer, fp);
         setContentView(scroll);
+    }
+
+    private void filterToolRows(LinearLayout container, String query) {
+        for (int i = 0; i < container.getChildCount(); i++) {
+            View rowView = container.getChildAt(i);
+            if (!(rowView instanceof LinearLayout)) continue;
+            LinearLayout row = (LinearLayout) rowView;
+            if (row.getChildCount() == 0) continue;
+
+            boolean rowHasMatch = false;
+            for (int k = 0; k < row.getChildCount(); k++) {
+                View child = row.getChildAt(k);
+                if (child.getContentDescription() == null) continue;
+                String searchable = child.getContentDescription().toString().toLowerCase(Locale.ROOT);
+                boolean matches = query.isEmpty() || searchable.contains(query);
+                child.setVisibility(matches ? View.VISIBLE : View.GONE);
+                if (matches) rowHasMatch = true;
+            }
+            // Single wide cards carry their description on the row itself.
+            if (row.getContentDescription() != null) {
+                String searchable = row.getContentDescription().toString().toLowerCase(Locale.ROOT);
+                rowHasMatch = query.isEmpty() || searchable.contains(query);
+            } else {
+                int visibleCards = 0;
+                for (int k = 0; k < row.getChildCount(); k++) {
+                    View child = row.getChildAt(k);
+                    if (child.getVisibility() == View.VISIBLE && child.getContentDescription() != null)
+                        visibleCards++;
+                }
+                for (int k = 0; k < row.getChildCount(); k++) {
+                    View child = row.getChildAt(k);
+                    if (child.getContentDescription() == null) continue;
+                    LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) child.getLayoutParams();
+                    if (visibleCards == 1 && child.getVisibility() == View.VISIBLE) {
+                        lp.width = -1;
+                        lp.weight = 0;
+                    } else {
+                        lp.width = 0;
+                        lp.weight = 1;
+                    }
+                    child.setLayoutParams(lp);
+                }
+            }
+            row.setVisibility(rowHasMatch ? View.VISIBLE : View.GONE);
+        }
     }
 
     private View snapshotCard(String eyebrow, String value, String caption, int tint) {
