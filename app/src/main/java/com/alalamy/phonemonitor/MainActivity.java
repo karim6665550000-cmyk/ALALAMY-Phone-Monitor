@@ -157,7 +157,7 @@ public class MainActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         TextView brand = label("فخرى العالمى", 23, white, true);
         header.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView version = label("PHONE CARE  •  1.12.1", 9, accent, true);
+        TextView version = label("PHONE CARE  •  1.13.0", 9, accent, true);
         version.setPadding(dp(10), dp(7), dp(10), dp(7));
         version.setBackground(rounded(panel2, 20));
         header.addView(version);
@@ -227,7 +227,7 @@ public class MainActivity extends Activity {
         section.setGravity(Gravity.CENTER_VERTICAL);
         TextView toolsTitle = label("مركز الأدوات", 19, white, true);
         section.addView(toolsTitle, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView count = label("10 أدوات", 10, muted, true);
+        TextView count = label("13 أداة", 10, muted, true);
         section.addView(count);
         LinearLayout.LayoutParams sectionP = matchWrap();
         sectionP.bottomMargin = dp(12);
