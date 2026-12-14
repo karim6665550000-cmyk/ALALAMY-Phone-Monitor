@@ -33,6 +33,7 @@ import android.widget.Toast;
 import android.text.Editable;
 import android.text.TextWatcher;
 import java.util.Locale;
+import java.util.ArrayList;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.IOException;
@@ -41,6 +42,9 @@ import android.provider.OpenableColumns;
 
 public class MainActivity extends Activity {
     private Uri pendingIncomingFile;
+    private final ArrayList<Uri> pendingIncomingFiles = new ArrayList<>();
+    private int incomingFileIndex = 0;
+    private String pendingIncomingName = "received_file";
     private FileTransferPage fileTransferPage;
     private AirPodsPage airPodsPage;
     private FileManagerPage fileManagerPage;
@@ -80,30 +84,54 @@ public class MainActivity extends Activity {
     }
 
     private void handleIncomingShare(Intent incoming) {
-        if (incoming == null || !Intent.ACTION_SEND.equals(incoming.getAction())) return;
-        Uri source = incoming.getParcelableExtra(Intent.EXTRA_STREAM);
-        if (source == null && incoming.getClipData() != null && incoming.getClipData().getItemCount() > 0)
-            source = incoming.getClipData().getItemAt(0).getUri();
-        if (source == null) {
-            Toast.makeText(this, "لم يتم العثور على ملف للاستقبال", Toast.LENGTH_LONG).show();
+        if (incoming == null) return;
+        String action = incoming.getAction();
+        if (!Intent.ACTION_SEND.equals(action) && !Intent.ACTION_SEND_MULTIPLE.equals(action)) return;
+        pendingIncomingFiles.clear();
+        incomingFileIndex = 0;
+        if (incoming.getClipData() != null) {
+            for (int i = 0; i < incoming.getClipData().getItemCount(); i++) {
+                Uri uri = incoming.getClipData().getItemAt(i).getUri();
+                if (uri != null && !pendingIncomingFiles.contains(uri)) pendingIncomingFiles.add(uri);
+            }
+        }
+        if (pendingIncomingFiles.isEmpty()) {
+            if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+                ArrayList<Uri> streams = incoming.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if (streams != null) for (Uri uri : streams)
+                    if (uri != null && !pendingIncomingFiles.contains(uri)) pendingIncomingFiles.add(uri);
+            } else {
+                Uri source = incoming.getParcelableExtra(Intent.EXTRA_STREAM);
+                if (source != null) pendingIncomingFiles.add(source);
+            }
+        }
+        if (pendingIncomingFiles.isEmpty()) {
+            Toast.makeText(this, "لم يتم العثور على ملفات للمشاركة", Toast.LENGTH_LONG).show();
             return;
         }
-        pendingIncomingFile = source;
-        String name = "received_file";
-        android.database.Cursor cursor = getContentResolver().query(source, null, null, null, null);
-        if (cursor != null) {
-            try {
-                if (cursor.moveToFirst()) {
-                    int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
-                    if (index >= 0) name = cursor.getString(index);
-                }
-            } finally { cursor.close(); }
+        promptNextIncomingSave();
+    }
+
+    private void promptNextIncomingSave() {
+        if (incomingFileIndex >= pendingIncomingFiles.size()) {
+            pendingIncomingFiles.clear();
+            incomingFileIndex = 0;
+            Toast.makeText(this, "انتهى حفظ الملفات المشتركة", Toast.LENGTH_LONG).show();
+            return;
         }
+        pendingIncomingFile = pendingIncomingFiles.get(incomingFileIndex);
+        pendingIncomingName = "received_file_" + (incomingFileIndex + 1);
+        try (android.database.Cursor cursor = getContentResolver().query(pendingIncomingFile, null, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (index >= 0 && cursor.getString(index) != null) pendingIncomingName = cursor.getString(index);
+            }
+        } catch (Exception ignored) { }
         Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         save.addCategory(Intent.CATEGORY_OPENABLE);
-        String mime = getContentResolver().getType(source);
+        String mime = getContentResolver().getType(pendingIncomingFile);
         save.setType(mime == null ? "application/octet-stream" : mime);
-        save.putExtra(Intent.EXTRA_TITLE, name);
+        save.putExtra(Intent.EXTRA_TITLE, pendingIncomingName);
         startActivityForResult(save, SAVE_INCOMING_FILE);
     }
 
@@ -112,20 +140,22 @@ public class MainActivity extends Activity {
         try (InputStream in = getContentResolver().openInputStream(pendingIncomingFile);
              OutputStream out = getContentResolver().openOutputStream(destination, "w")) {
             if (in == null || out == null) throw new IOException("تعذر فتح الملف");
-            byte[] buffer = new byte[32768];
+            byte[] buffer = new byte[65536];
             int count;
             while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
-            Toast.makeText(this, "تم حفظ الملف بنجاح", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "تم حفظ: " + pendingIncomingName, Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
             Toast.makeText(this, "تعذر حفظ الملف: " + e.getMessage(), Toast.LENGTH_LONG).show();
         } finally {
             pendingIncomingFile = null;
+            incomingFileIndex++;
+            promptNextIncomingSave();
         }
     }
-
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
         if (airPodsPage != null) airPodsPage.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (fileTransferPage != null) fileTransferPage.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
 
     @Override public void onBackPressed() {
