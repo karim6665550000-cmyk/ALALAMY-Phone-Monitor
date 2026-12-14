@@ -67,6 +67,7 @@ public class FileTransferPage {
     private static final String QR_PREFIX = "ALALAMY-WIFI-DIRECT:";
     private String pendingQrDeviceAddress;
     private boolean waitingForQrPeer;
+    private volatile boolean receiverQrRequested;
     private static final UUID BT_UUID = UUID.fromString("7a4f1c20-4d7b-4e3d-9c62-5d11b8d4a921");
     private final Activity activity;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -380,8 +381,8 @@ public class FileTransferPage {
         wifiManager.requestConnectionInfo(wifiChannel, info -> {
             if (info != null && info.groupFormed && info.isGroupOwner) {
                 setStatus("اتصال Wi-Fi Direct موجود بالفعل؛ إعادة استخدامه للاستقبال.");
+                receiverQrRequested = true;
                 startTcpServer();
-                showReceiverQrWhenReady();
             } else if (info != null && info.groupFormed) {
                 setStatus("الهاتف متصل بمجموعة Wi-Fi Direct كجهاز مرسل؛ استخدم الهاتف الآخر للاستقبال.");
             } else {
@@ -402,8 +403,8 @@ public class FileTransferPage {
                 wifiManager.requestConnectionInfo(wifiChannel, info -> {
                     if (info != null && info.groupFormed && info.isGroupOwner) {
                         setStatus("الهاتف جاهز للاستقبال عبر Wi-Fi Direct. جارٍ تجهيز رمز QR…");
+                        receiverQrRequested = true;
                         startTcpServer();
-                        showReceiverQrWhenReady();
                         return;
                     }
                     if (reason == 2 && retry == 0) {
