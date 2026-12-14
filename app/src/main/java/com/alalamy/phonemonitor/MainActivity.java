@@ -13,6 +13,8 @@ import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Environment;
 import android.os.StatFs;
 import android.provider.Settings;
@@ -30,6 +32,8 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private LinearLayout metrics;
+    private final Handler refreshHandler = new Handler(Looper.getMainLooper());
+    private final Runnable refreshTask = new Runnable() { public void run() { if (!isFinishing() && metrics != null) { refresh(); refreshHandler.postDelayed(this, 15000); } } };
     private final int bg = Color.rgb(7, 11, 19);
     private final int panel = Color.rgb(17, 25, 39);
     private final int panel2 = Color.rgb(22, 34, 52);
@@ -62,6 +66,13 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (metrics != null) refresh();
+        refreshHandler.removeCallbacks(refreshTask);
+        refreshHandler.postDelayed(refreshTask, 15000);
+    }
+
+    @Override protected void onPause() {
+        refreshHandler.removeCallbacks(refreshTask);
+        super.onPause();
     }
 
     private void buildScreen() {
@@ -124,6 +135,8 @@ public class MainActivity extends Activity {
                 () -> new TestsPage(this).show());
         addAction(page, "فحص Wi-Fi", "عرض إعدادات الشبكة والاتصال بشكل آمن", "شبكة", blue,
                 () -> openSettings(Settings.ACTION_WIFI_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS));
+        addAction(page, "تقرير حالة الهاتف", "إنشاء ملخص قابل للمشاركة عن حالة الجهاز", "مشاركة", accent,
+                this::shareReport);
 
         Button refresh = new Button(this);
         refresh.setText("تحديث حالة الهاتف");
@@ -274,6 +287,38 @@ public class MainActivity extends Activity {
                 Toast.makeText(this, "الإعداد غير متاح على هذا الجهاز", Toast.LENGTH_SHORT).show();
             }
         }
+    }
+
+    private void shareReport() {
+        Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        int level = battery == null ? -1 : battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+        int scale = battery == null ? 100 : battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+        String charge = level >= 0 && scale > 0 ? Math.round(level * 100f / scale) + "%" : "غير متاح";
+        int temp = battery == null ? -1 : battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1);
+        String temperature = temp >= 0 ? String.format(Locale.getDefault(), "%.1f °م", temp / 10.0) : "غير متاح";
+        ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+        if (manager != null) manager.getMemoryInfo(memory);
+        String ram = manager != null ? String.format(Locale.getDefault(), "%.1f GB مستخدم من %.1f GB",
+                (memory.totalMem - memory.availMem) / 1073741824.0, memory.totalMem / 1073741824.0) : "غير متاح";
+        StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
+        String storage = String.format(Locale.getDefault(), "%.1f GB مستخدم / %.1f GB إجمالي",
+                (fs.getTotalBytes() - fs.getAvailableBytes()) / 1073741824.0, fs.getTotalBytes() / 1073741824.0);
+        String report = "تقرير حالة الهاتف - العالمي\n"
+                + "الجهاز: " + Build.MANUFACTURER + " " + Build.MODEL + "\n"
+                + "Android: " + Build.VERSION.RELEASE + "\n"
+                + "البطارية: " + charge + " (" + batteryState(battery) + ")\n"
+                + "حرارة البطارية: " + temperature + "\n"
+                + "الذاكرة RAM: " + ram + "\n"
+                + "التخزين: " + storage + "\n"
+                + "الشبكة: " + networkState() + "\n\n"
+                + "ملاحظة: التقرير قراءات لحظية ولا يمثل فحصًا لصحة البطارية أو ضمانًا لأداء الجهاز.\n"
+                + "فخرى العالمى";
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, "تقرير حالة الهاتف - العالمي");
+        send.putExtra(Intent.EXTRA_TEXT, report);
+        startActivity(Intent.createChooser(send, "مشاركة تقرير الهاتف"));
     }
 
     private String batteryState(Intent battery) {
