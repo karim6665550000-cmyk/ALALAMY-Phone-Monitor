@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -144,7 +143,7 @@ final class BatteryDiagnosticsPage {
         Intent send = new Intent(Intent.ACTION_SEND);
         send.setType("text/plain");
         send.putExtra(Intent.EXTRA_SUBJECT, "تقرير البطارية - العالمي");
-        send.putExtra(Intent.EXTRA_TEXT, "فخرى العالمى • تشخيص البطارية\\n\\n" + report.getText());
+        send.putExtra(Intent.EXTRA_TEXT, "فخرى العالمى • تشخيص البطارية\n\n" + report.getText());
         try {
             activity.startActivity(Intent.createChooser(send, "مشاركة تقرير البطارية"));
         } catch (Exception ignored) { }
