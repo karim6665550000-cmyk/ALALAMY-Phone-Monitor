@@ -205,6 +205,7 @@ public class FileTransferPage {
                 setStatus("بانتظار ملف عبر Wi-Fi Direct…");
                 while (!closed) {
                     Socket socket = server.accept();
+                    configureSocket(socket);
                     activeSocket = socket;
                     receiveFrom(socket.getInputStream());
                 }
@@ -218,6 +219,7 @@ public class FileTransferPage {
             try {
                 Socket socket = new Socket();
                 socket.connect(new InetSocketAddress(host, PORT), 12000);
+                configureSocket(socket);
                 activeSocket = socket;
                 setStatus("تم الاتصال عبر Wi-Fi Direct");
                 receiveFrom(socket.getInputStream());
@@ -462,7 +464,7 @@ public class FileTransferPage {
                 }
                 out.write(digest.digest()); out.flush();
             }
-            setStatus("تم إرسال جهات الاتصال بنجاح. افتح ملف VCF على الهاتف الآخر لاستيرادها.");
+            setStatus("تم إرسال: " + name);
         } catch (Exception e) { setStatus("تعذر إرسال جهات الاتصال: " + e.getMessage()); }
     }
 
@@ -521,6 +523,11 @@ public class FileTransferPage {
             while (!closed) {
                 String name = in.readUTF();
                 long size = in.readLong();
+                long available = activity.getCacheDir().getUsableSpace();
+                long reserve = Math.min(50L * 1024 * 1024, available / 10);
+                if (size < 0 || size > 8L * 1024 * 1024 * 1024 || size > available - reserve) {
+                    throw new java.io.IOException("حجم الملف غير صالح أو لا توجد مساحة كافية للاستقبال");
+                }
                 receivedName = new File(name).getName();
                 receivedTemp = File.createTempFile("alalamy_receive_", ".tmp", activity.getCacheDir());
                 try (FileOutputStream out = new FileOutputStream(receivedTemp)) {
