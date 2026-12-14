@@ -123,6 +123,8 @@ public class WifiMonitorPage {
             return result;
         }
         result.connected = true;
+        boolean internetValidated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        boolean internetAvailable = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
 
         String ssid = "غير متاح بسبب قيود الخصوصية";
         String localIp = "غير متاح";
@@ -187,7 +189,8 @@ public class WifiMonitorPage {
         }
 
         result.gateway = "غير متاح".equals(gateway) ? null : gateway;
-        result.details = "اسم الشبكة: " + ssid
+        result.details = "حالة الإنترنت: " + (internetValidated ? "متاح ✓" : internetAvailable ? "الشبكة متصلة لكن الإنترنت غير مؤكد" : "غير متاح")
+                + "\\nاسم الشبكة: " + ssid
                 + "\nعنوان الهاتف المحلي: " + localIp
                 + "\nعنوان الراوتر: " + gateway
                 + "\nسرعة الربط المعلنة: " + speed
