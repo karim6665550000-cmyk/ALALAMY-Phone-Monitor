@@ -31,6 +31,7 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private LinearLayout metrics;
+    private TextView statusSummary;
     private final Handler refreshHandler = new Handler(Looper.getMainLooper());
     private final Runnable refreshTask = new Runnable() { public void run() { if (!isFinishing() && metrics != null) { refresh(); refreshHandler.postDelayed(this, 15000); } } };
     private final int bg = Color.rgb(7, 11, 19);
@@ -132,9 +133,35 @@ public class MainActivity extends Activity {
         content.setPadding(dp(16), dp(20), dp(16), dp(28));
         content.setBackgroundColor(bg);
 
-        TextView statusTitle = label("حالة الهاتف", 18, white, true);
+        LinearLayout statusTile = new LinearLayout(this);
+        statusTile.setOrientation(LinearLayout.HORIZONTAL);
+        statusTile.setGravity(Gravity.CENTER_VERTICAL);
+        statusTile.setPadding(dp(15), dp(13), dp(15), dp(13));
+        statusTile.setBackground(rounded(panel, 20));
+
+        TextView phoneIcon = label("📱", 34, white, true);
+        phoneIcon.setGravity(Gravity.CENTER);
+        GradientDrawable iconBg = new GradientDrawable();
+        iconBg.setShape(GradientDrawable.OVAL);
+        iconBg.setColor(Color.rgb(24, 69, 103));
+        iconBg.setStroke(dp(1), accent);
+        phoneIcon.setBackground(iconBg);
+        statusTile.addView(phoneIcon, new LinearLayout.LayoutParams(dp(62), dp(62)));
+
+        LinearLayout statusText = new LinearLayout(this);
+        statusText.setOrientation(LinearLayout.VERTICAL);
+        statusText.setPadding(dp(12), 0, 0, 0);
+        TextView statusTitle = label("حالة الهاتف", 17, white, true);
         statusTitle.setGravity(Gravity.RIGHT);
-        content.addView(statusTitle, matchWrap());
+        statusText.addView(statusTitle, matchWrap());
+        statusSummary = label("جارٍ قراءة حالة الجهاز...", 12, accent, false);
+        statusSummary.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams summaryParams = matchWrap();
+        summaryParams.topMargin = dp(6);
+        statusText.addView(statusSummary, summaryParams);
+        statusTile.addView(statusText, new LinearLayout.LayoutParams(0, -2, 1));
+        content.addView(statusTile, matchWrap());
+
         metrics = new LinearLayout(this);
         metrics.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams mp = matchWrap();
@@ -274,9 +301,13 @@ public class MainActivity extends Activity {
         String storageDetail = String.format(Locale.getDefault(), "%.1f GB متاح من %.1f GB",
                 free / 1073741824.0, total / 1073741824.0);
 
+        String connection = networkState();
+        if (statusSummary != null) {
+            statusSummary.setText("البطارية " + batteryValue + "  •  " + connection);
+        }
         addMetricRow("البطارية", batteryValue, batteryDetail, "RAM", ram, ramDetail);
         addMetricRow("التخزين", storage, storageDetail, "حرارة البطارية", temperature, "قراءة حساس الجهاز");
-        addMetricRow("الاتصال", networkState(), "حالة اتصال الإنترنت", "الجهاز",
+        addMetricRow("الاتصال", connection, "حالة اتصال الإنترنت", "الجهاز",
                 Build.MANUFACTURER + " " + Build.MODEL, "Android " + Build.VERSION.RELEASE);
     }
 
