@@ -43,6 +43,8 @@ class DiagnosticsPage extends Page {
                 "اسم الجهاز: " + Build.DEVICE + " • اللوحة: " + Build.BOARD);
         ui.card(root, "النظام", "Android " + Build.VERSION.RELEASE,
                 "مستوى API: " + Build.VERSION.SDK_INT + " • تصحيح الأمان: " + securityPatch());
+        ui.card(root, "تطبيق العالمي", appVersion(),
+                "معلومات إصدار التطبيق المثبت على الهاتف");
         ui.card(root, "المعالج", Runtime.getRuntime().availableProcessors() + " أنوية متاحة للتطبيق",
                 "معمارية المعالج: " + join(Build.SUPPORTED_ABIS));
         ui.card(root, "الشاشة", displayInfo(),
@@ -58,6 +60,18 @@ class DiagnosticsPage extends Page {
         root.addView(ui.button("مشاركة تقرير الهاتف", this::shareReport));
         root.addView(ui.label("ملاحظة: صحة البطارية الكيميائية وحرارة المعالج قد لا تكون متاحة عبر واجهات Android العامة.",
                 11, Ui.MUTED, false), ui.spaced(12, 8));
+    }
+
+    private String appVersion() {
+        try {
+            android.content.pm.PackageInfo info =
+                    activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0);
+            String version = info.versionName == null ? "غير محدد" : info.versionName;
+            long code = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+            return version + " (Build " + code + ")";
+        } catch (Exception e) {
+            return "غير متاح";
+        }
     }
 
     private String securityPatch() {
