@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
             getWindow().setDecorFitsSystemWindows(true);
         }
         buildScreen();
+        handleIncomingShare(getIntent());
     }
 
     @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
