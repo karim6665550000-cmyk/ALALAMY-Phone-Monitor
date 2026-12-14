@@ -210,7 +210,7 @@ public class MainActivity extends Activity {
         content.addView(toolsTitle, tp);
         addToolGrid(content);
 
-        TextView footer = label("ALALAMY PHONE CARE • فخرى العالمى • الإصدار 1.11.0", 11,
+        TextView footer = label("ALALAMY PHONE CARE • فخرى العالمى • الإصدار 1.12.1", 11,
                 muted, false);
         footer.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams fp = matchWrap();
