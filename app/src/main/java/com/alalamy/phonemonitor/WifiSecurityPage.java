@@ -47,8 +47,8 @@ final class WifiSecurityPage extends Page {
                 "لا يتيح Android للتطبيقات العادية قراءة نوع تشفير نقطة الوصول المتصل بها بصورة موثوقة على كل الأجهزة. افتح إعدادات الراوتر وتأكد من استخدام WPA2-AES أو WPA3، وأوقف WPS إذا لم تكن بحاجة إليه.");
 
         root.addView(ui.button("تحديث الفحص", this::refresh));
-        root.addView(ui.button("فتح إعدادات Wi-Fi", this::openWifiSettings, Ui.BLUE));
-        root.addView(ui.button("إرشادات حماية الراوتر", this::showSecurityGuidance, Ui.CARD));
+        root.addView(ui.button("فتح إعدادات Wi-Fi", Ui.BLUE, this::openWifiSettings));
+        root.addView(ui.button("إرشادات حماية الراوتر", Ui.CARD, this::showSecurityGuidance));
         TextView privacy = ui.label(
                 "الخصوصية: لا يتم تخمين كلمات المرور أو فحص أجهزة الآخرين أو إرسال بيانات الشبكة إلى أي خادم.",
                 11, Ui.MUTED, false);
