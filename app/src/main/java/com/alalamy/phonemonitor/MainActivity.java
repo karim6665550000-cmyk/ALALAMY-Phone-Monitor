@@ -124,18 +124,7 @@ public class MainActivity extends Activity {
 
         TextView toolsTitle = sectionTitle("أدوات العناية");
         addTop(page, toolsTitle);
-        addAction(page, "تنظيف التخزين", "فتح أدوات أندرويد لإدارة المساحة والملفات", "فتح", blue,
-                () -> openSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS, Settings.ACTION_SETTINGS));
-        addAction(page, "إدارة التطبيقات", "مراجعة التطبيقات ومساحتها واستهلاكها", "إدارة", accent,
-                () -> openSettings(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, Settings.ACTION_APPLICATION_SETTINGS));
-        addAction(page, "توفير البطارية", "إعدادات توفير الطاقة واستهلاك البطارية", "فتح", blue,
-                () -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_SETTINGS));
-        addAction(page, "اختبارات مكونات الهاتف", "الشاشة واللمس وفتح الكاميرا وعرض المستشعرات", "فحص", accent,
-                () -> new TestsPage(this).show());
-        addAction(page, "فحص Wi-Fi", "عرض إعدادات الشبكة والاتصال بشكل آمن", "شبكة", blue,
-                () -> openSettings(Settings.ACTION_WIFI_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS));
-        addAction(page, "تقرير حالة الهاتف", "إنشاء ملخص قابل للمشاركة عن حالة الجهاز", "مشاركة", accent,
-                this::shareReport);
+        addToolGrid(page);
 
         Button refresh = new Button(this);
         refresh.setText("تحديث حالة الهاتف");
@@ -154,6 +143,73 @@ public class MainActivity extends Activity {
         fp.topMargin = dp(20);
         page.addView(footer, fp);
         setContentView(scroll);
+    }
+
+    private void addToolGrid(LinearLayout page) {
+        addToolRow(page,
+                "▣", "تنظيف التخزين", "إدارة المساحة والملفات", blue,
+                () -> openSettings(Settings.ACTION_INTERNAL_STORAGE_SETTINGS, Settings.ACTION_SETTINGS),
+                "▤", "إدارة التطبيقات", "مراجعة التطبيقات ومساحتها", accent,
+                () -> openSettings(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, Settings.ACTION_APPLICATION_SETTINGS));
+        addToolRow(page,
+                "ϟ", "توفير البطارية", "إعدادات الطاقة والاستهلاك", blue,
+                () -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_SETTINGS),
+                "✓", "اختبارات الهاتف", "الشاشة واللمس والكاميرا", accent,
+                () -> new TestsPage(this).show());
+        addToolRow(page,
+                "⌁", "فحص Wi-Fi", "إعدادات الاتصال الآمنة", blue,
+                () -> openSettings(Settings.ACTION_WIFI_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS),
+                "↗", "تقرير الهاتف", "إنشاء تقرير ومشاركته", accent,
+                this::shareReport);
+    }
+
+    private void addToolRow(LinearLayout page,
+                            String icon1, String title1, String detail1, int color1, Runnable action1,
+                            String icon2, String title2, String detail2, int color2, Runnable action2) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.addView(toolCard(icon1, title1, detail1, color1, action1),
+                new LinearLayout.LayoutParams(0, dp(142), 1));
+        View gap = new View(this);
+        row.addView(gap, new LinearLayout.LayoutParams(dp(10), 1));
+        row.addView(toolCard(icon2, title2, detail2, color2, action2),
+                new LinearLayout.LayoutParams(0, dp(142), 1));
+        LinearLayout.LayoutParams params = matchWrap();
+        params.bottomMargin = dp(10);
+        page.addView(row, params);
+    }
+
+    private View toolCard(String symbol, String title, String detail, int color, Runnable action) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setGravity(Gravity.CENTER);
+        card.setPadding(dp(10), dp(12), dp(10), dp(10));
+        card.setBackground(rounded(panel, 18));
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setOnClickListener(v -> action.run());
+
+        TextView icon = label(symbol, 25, color, true);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(rounded(panel2, 15));
+        icon.setContentDescription("أيقونة " + title);
+        card.addView(icon, new LinearLayout.LayoutParams(dp(48), dp(42)));
+
+        TextView name = label(title, 14, white, true);
+        name.setGravity(Gravity.CENTER);
+        name.setMaxLines(1);
+        LinearLayout.LayoutParams nameParams = matchWrap();
+        nameParams.topMargin = dp(9);
+        card.addView(name, nameParams);
+
+        TextView description = label(detail, 10, muted, false);
+        description.setGravity(Gravity.CENTER);
+        description.setMaxLines(2);
+        LinearLayout.LayoutParams detailParams = matchWrap();
+        detailParams.topMargin = dp(4);
+        card.addView(description, detailParams);
+        return card;
     }
 
     private void refresh() {
