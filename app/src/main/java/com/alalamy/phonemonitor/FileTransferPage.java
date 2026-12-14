@@ -739,7 +739,7 @@ public class FileTransferPage {
 
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (requestCode == com.google.zxing.integration.android.IntentIntegrator.REQUEST_CODE) {
-            com.journeyapps.barcodescanner.IntentResult scan =
+            com.google.zxing.integration.android.IntentResult scan =
                     com.google.zxing.integration.android.IntentIntegrator.parseActivityResult(requestCode, resultCode, data);
             if (scan != null) {
                 if (scan.getContents() != null) handleScannedQr(scan.getContents());
