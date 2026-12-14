@@ -185,8 +185,8 @@ public class MainActivity extends Activity {
         addToolRow(page,
                 "🖼️", "اختبارات الهاتف", "الشاشة واللمس والكاميرا", Color.rgb(90, 105, 225),
                 () -> new TestsPage(this).show(),
-                "📶", "فحص Wi-Fi", "إعدادات الاتصال الآمنة", Color.rgb(0, 150, 225),
-                () -> openSettings(Settings.ACTION_WIFI_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS));
+                "📶", "مراقبة Wi-Fi", "الشبكة والأجهزة عبر الراوتر", Color.rgb(0, 150, 225),
+                () -> new WifiMonitorPage(this).show());
         addToolRow(page,
                 "🧠", "مراقبة الذاكرة", "قراءة استهلاك RAM", Color.rgb(0, 175, 150),
                 () -> new RamMonitorPage(this).show(),
