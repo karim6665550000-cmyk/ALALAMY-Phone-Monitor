@@ -52,7 +52,7 @@ class CleanerPage extends Page {
                 "أندرويد يدير ذاكرة التطبيقات تلقائياً؛ لا يمكن للتطبيق إغلاق تطبيقات أخرى بالقوة.");
 
         root.addView(ui.button("فحص الملفات المؤقتة", this::scan));
-        root.addView(ui.button("تنظيف كاش تطبيق العالمي", this::confirmClean, Ui.RED));
+        root.addView(ui.button("تنظيف كاش تطبيق العالمي", Ui.RED, this::confirmClean));
         root.addView(ui.button("فتح إعدادات تخزين الهاتف", this::openStorageSettings));
 
         ui.card(root, "تنظيف متقدم", "إدارة ملفات التطبيقات الأخرى",
