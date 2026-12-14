@@ -242,26 +242,50 @@ public class MainActivity extends Activity {
         String charge = level >= 0 && scale > 0 ? Math.round(level * 100f / scale) + "%" : "غير متاح";
         int temp = battery == null ? -1 : battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1);
         String temperature = temp >= 0 ? String.format(Locale.getDefault(), "%.1f °م", temp / 10.0) : "غير متاح";
+
         ActivityManager manager = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
         ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
         if (manager != null) manager.getMemoryInfo(memory);
-        String ram = manager != null ? String.format(Locale.getDefault(), "%.1f / %.1f GB",
+        String ramUsage = manager != null ? String.format(Locale.getDefault(), "%.1f / %.1f GB مستخدم",
                 (memory.totalMem - memory.availMem) / 1073741824.0,
                 memory.totalMem / 1073741824.0) : "غير متاح";
+
         StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
-        String storage = String.format(Locale.getDefault(), "%.1f GB مستخدم • %.1f GB متاح",
+        String storageUsage = String.format(Locale.getDefault(), "%.1f GB مستخدم • %.1f GB متاح",
                 (fs.getTotalBytes() - fs.getAvailableBytes()) / 1073741824.0,
                 fs.getAvailableBytes() / 1073741824.0);
-        String details = "البطارية: " + charge + " (" + batteryState(battery) + ")\n"
-                + "حرارة البطارية: " + temperature + "\n"
-                + "الذاكرة RAM: " + ram + "\n"
-                + "التخزين: " + storage + "\n"
-                + "الشبكة: " + networkState() + "\n"
-                + "الجهاز: " + Build.MANUFACTURER + " " + Build.MODEL + "\n"
-                + "Android: " + Build.VERSION.RELEASE;
+
+        String model = Build.MODEL == null ? "" : Build.MODEL.toUpperCase(Locale.ROOT);
+        String manufacturer = Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(Locale.ROOT);
+        boolean isVivoV60 = manufacturer.contains("vivo")
+                && (model.contains("V60") || model.equals("V2511"));
+
+        StringBuilder details = new StringBuilder();
+        details.append("معلومات الجهاز\n")
+                .append("اسم الجهاز: ").append(Build.MANUFACTURER).append(" ").append(Build.MODEL).append("\n");
+        if (isVivoV60) {
+            details.append("المعالج: Snapdragon® 7 Gen 4 • ثماني النواة • حتى 2.8 جيجاهرتز\n")
+                    .append("مساحة التخزين الأصلية: 512 GB\n")
+                    .append("ذاكرة الوصول العشوائي: 12 GB + 12 GB ممتدة\n")
+                    .append("سعة البطارية الاسمية: 6500 mAh\n");
+        } else {
+            details.append("المعالج/المنصة: ").append(Build.HARDWARE == null ? "غير متاح" : Build.HARDWARE).append("\n")
+                    .append("إجمالي RAM الذي يتيحه النظام: ")
+                    .append(String.format(Locale.getDefault(), "%.1f GB", memory.totalMem / 1073741824.0)).append("\n")
+                    .append("إجمالي مساحة قسم البيانات: ")
+                    .append(String.format(Locale.getDefault(), "%.1f GB", fs.getTotalBytes() / 1073741824.0)).append("\n");
+        }
+        details.append("\nالحالة الحالية\n")
+                .append("البطارية: ").append(charge).append(" • ").append(batteryState(battery)).append("\n")
+                .append("حرارة البطارية: ").append(temperature).append("\n")
+                .append("استخدام RAM: ").append(ramUsage).append("\n")
+                .append("التخزين المستخدم والمتاح: ").append(storageUsage).append("\n")
+                .append("الشبكة: ").append(networkState()).append("\n")
+                .append("إصدار Android: ").append(Build.VERSION.RELEASE);
+
         new AlertDialog.Builder(this)
                 .setTitle("حالة الهاتف")
-                .setMessage(details)
+                .setMessage(details.toString())
                 .setPositiveButton("تحديث", (dialog, which) -> showDeviceStatus())
                 .setNegativeButton("إغلاق", null)
                 .show();
