@@ -33,6 +33,8 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
@@ -43,6 +45,9 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.util.ArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.security.MessageDigest;
+import java.util.Arrays;
 import java.util.UUID;
 
 /** Direct, user-approved peer-to-peer file transfer over Wi-Fi Direct and Bluetooth RFCOMM. */
@@ -70,6 +75,8 @@ public class FileTransferPage {
     private java.net.ServerSocket listeningTcpServer;
     private File receivedTemp;
     private String receivedName;
+    private volatile CountDownLatch receiveDecision;
+    private volatile long lastProgressAt;
 
     public FileTransferPage(Activity activity) { this.activity = activity; }
 
@@ -85,8 +92,8 @@ public class FileTransferPage {
         content.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(content);
 
-        addText(content, "نقل الملفات المباشر", 23, Color.WHITE, true);
-        addText(content, "اتصال هاتف بهاتف من داخل التطبيق • بدون إنترنت • موافقة الطرفين", 13, 0xff9aaabe, false);
+        addText(content, "نسخ الهاتف • Phone Clone", 23, Color.WHITE, true);
+        addText(content, "انقل صورك وفيديوهاتك ومستنداتك بين الهاتفين مباشرة وبسرعة Wi-Fi", 13, 0xff9aaabe, false);
         status = addText(content, "الحالة: غير متصل", 14, 0xff00d6c0, true);
         progressText = addText(content, "جاهز للاتصال", 12, 0xff9aaabe, false);
 
@@ -99,7 +106,9 @@ public class FileTransferPage {
         deviceList = new LinearLayout(activity);
         deviceList.setOrientation(LinearLayout.VERTICAL);
         content.addView(deviceList);
-        addButton(content, "إرسال ملف", () -> chooseFiles());
+        addButton(content, "نسخ الصور والفيديو والصوت", () -> chooseFiles("media"));
+        addButton(content, "نسخ المستندات والملفات", () -> chooseFiles("documents"));
+        addButton(content, "اختيار كل أنواع الملفات", () -> chooseFiles("all"));
         addButton(content, "قطع الاتصال", () -> disconnect());
         addText(content, "يتم النقل مباشرة بين الجهازين بعد الاتصال. الملفات المستلمة لا تُفتح تلقائيًا؛ ستختار مكان حفظها بنفسك.", 12, 0xff9aaabe, false);
 
@@ -331,14 +340,19 @@ public class FileTransferPage {
         });
     }
 
-    private void chooseFiles() {
+    private void chooseFiles(String category) {
         if (activeSocket == null && activeBluetoothSocket == null) {
             setStatus("اتصل بهاتف آخر أولًا قبل اختيار الملفات");
             return;
         }
         Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         pick.setType("*/*");
-        pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false);
+        String[] mimeTypes;
+        if ("media".equals(category)) mimeTypes = new String[]{"image/*", "video/*", "audio/*"};
+        else if ("documents".equals(category)) mimeTypes = new String[]{"application/pdf", "text/*", "application/msword", "application/vnd.openxmlformats-officedocument.*", "application/vnd.ms-excel", "application/vnd.ms-powerpoint"};
+        else mimeTypes = new String[]{"*/*"};
+        pick.putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes);
+        pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         pick.addCategory(Intent.CATEGORY_OPENABLE);
         activity.startActivityForResult(pick, PICK_SEND);
     }
@@ -362,6 +376,7 @@ public class FileTransferPage {
     private void sendFiles(ArrayList<Uri> files) {
         new Thread(() -> {
             try {
+                setStatus("جارٍ تجهيز " + files.size() + " ملف للنقل السريع");
                 for (Uri uri : files) {
                     String name = "shared_file";
                     long size = -1;
@@ -380,16 +395,25 @@ public class FileTransferPage {
                     final String fileName = name;
                     OutputStream raw = activeBluetoothSocket != null && activeBluetoothSocket.isConnected()
                             ? activeBluetoothSocket.getOutputStream() : activeSocket.getOutputStream();
-                    DataOutputStream out = new DataOutputStream(raw);
+                    if (activeSocket != null && activeSocket.isConnected()) configureSocket(activeSocket);
+                    if (activeBluetoothSocket != null && activeBluetoothSocket.isConnected()) { /* RFCOMM uses buffered streams below */ }
+                    DataOutputStream out = new DataOutputStream(new BufferedOutputStream(raw, 262144));
                     out.writeUTF(name); out.writeLong(size); out.flush();
                     try (InputStream in = activity.getContentResolver().openInputStream(uri)) {
                         if (in == null) throw new java.io.IOException("تعذر قراءة الملف");
-                        byte[] buffer = new byte[32768]; int count; long sent = 0;
+                        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                        byte[] buffer = new byte[262144]; int count; long sent = 0; long started = System.currentTimeMillis();
                         while ((count = in.read(buffer)) != -1) {
-                            out.write(buffer, 0, count); sent += count;
-                            final long current = sent; final long total = size;
-                            main.post(() -> progressText.setText("إرسال " + fileName + " • " + human(current) + " / " + human(total)));
+                            out.write(buffer, 0, count); digest.update(buffer, 0, count); sent += count;
+                            long now = System.currentTimeMillis();
+                            if (now - lastProgressAt > 400 || sent == size) {
+                                lastProgressAt = now;
+                                final long current = sent; final long total = size;
+                                final double speed = current * 1000.0 / Math.max(1, now - started);
+                                main.post(() -> progressText.setText("إرسال " + fileName + " • " + human(current) + " / " + human(total) + " • " + human((long)speed) + "/ث"));
+                            }
                         }
+                        out.write(digest.digest());
                         out.flush();
                     }
                     setStatus("اكتمل إرسال: " + name);
@@ -400,25 +424,35 @@ public class FileTransferPage {
 
     private void receiveFrom(InputStream stream) {
         try {
-            DataInputStream in = new DataInputStream(stream);
+            DataInputStream in = new DataInputStream(new BufferedInputStream(stream, 262144));
             while (!closed) {
                 String name = in.readUTF();
                 long size = in.readLong();
                 receivedName = new File(name).getName();
                 receivedTemp = File.createTempFile("alalamy_receive_", ".tmp", activity.getCacheDir());
                 try (FileOutputStream out = new FileOutputStream(receivedTemp)) {
-                    byte[] buffer = new byte[32768]; long remaining = size; int count;
+                    MessageDigest digest = MessageDigest.getInstance("SHA-256");
+                    byte[] buffer = new byte[262144]; long remaining = size; int count; long started = System.currentTimeMillis();
                     if (size < 0) {
                         while ((count=in.read(buffer))!=-1) out.write(buffer,0,count);
                     } else {
                         while (remaining > 0 && (count=in.read(buffer,0,(int)Math.min(buffer.length,remaining)))!=-1) {
-                            out.write(buffer,0,count); remaining -= count;
-                            final long done=size-remaining; main.post(() -> progressText.setText("تم الاستقبال " + human(done) + " / " + human(size)));
+                            out.write(buffer,0,count); digest.update(buffer,0,count); remaining -= count;
+                            long now = System.currentTimeMillis();
+                            if (now - lastProgressAt > 400 || remaining == 0) {
+                                lastProgressAt = now;
+                                final long done=size-remaining; final double speed=done*1000.0/Math.max(1,now-started);
+                                main.post(() -> progressText.setText("استقبال " + human(done) + " / " + human(size) + " • " + human((long)speed) + "/ث"));
+                            }
                         }
                         if (remaining != 0) throw new java.io.IOException("انقطع الاتصال قبل اكتمال الملف");
+                        byte[] expected = new byte[32]; in.readFully(expected);
+                        if (!Arrays.equals(expected, digest.digest())) throw new java.io.IOException("فشل التحقق من سلامة الملف SHA-256");
                     }
                 }
+                receiveDecision = new CountDownLatch(1);
                 main.post(() -> askSaveReceived());
+                receiveDecision.await();
             }
         } catch (Exception e) { if (!closed) setStatus("انتهى الاستقبال أو انقطع الاتصال: " + e.getMessage()); }
     }
@@ -437,6 +471,7 @@ public class FileTransferPage {
                 }).setNegativeButton("حذف الملف", (d,w) -> {
                     if (receivedTemp != null) receivedTemp.delete();
                     receivedTemp = null;
+                    if (receiveDecision != null) receiveDecision.countDown();
                 }).show();
     }
 
@@ -449,7 +484,17 @@ public class FileTransferPage {
             while ((count=in.read(buffer))!=-1) out.write(buffer,0,count);
             receivedTemp.delete(); receivedTemp=null;
             setStatus("تم حفظ الملف بنجاح");
+            if (receiveDecision != null) receiveDecision.countDown();
         } catch (Exception e) { setStatus("تعذر حفظ الملف: " + e.getMessage()); }
+    }
+
+    private void configureSocket(Socket socket) {
+        try {
+            socket.setTcpNoDelay(false);
+            socket.setSendBufferSize(1024 * 1024);
+            socket.setReceiveBufferSize(1024 * 1024);
+            socket.setKeepAlive(true);
+        } catch (Exception ignored) { }
     }
 
     private void disconnect() {
