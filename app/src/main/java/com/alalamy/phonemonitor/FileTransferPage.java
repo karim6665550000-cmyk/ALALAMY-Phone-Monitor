@@ -171,15 +171,52 @@ public class FileTransferPage {
     }
 
     private void showCloneOptions() {
-        String[] options = {"الصور والفيديو والصوت", "جهات الاتصال", "المستندات والملفات", "كل أنواع الملفات"};
-        new AlertDialog.Builder(activity).setTitle("استنساخ الجهاز")
-                .setMessage("اختَر البيانات التي تريد إرسالها. لا يشمل ذلك بيانات التطبيقات الخاصة أو كلمات المرور.")
-                .setItems(options, (d, which) -> {
-                    if (which == 0) chooseFiles("media");
-                    else if (which == 1) exportContacts();
-                    else if (which == 2) chooseFiles("documents");
-                    else chooseFiles("all");
-                }).setNegativeButton("إلغاء", null).show();
+        LinearLayout choices = new LinearLayout(activity);
+        choices.setOrientation(LinearLayout.VERTICAL);
+        choices.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+        choices.setPadding(dp(20), dp(12), dp(20), dp(8));
+
+        TextView hint = label("اختَر نوع البيانات التي تريد نقلها إلى الهاتف الآخر. يجب الاتصال بالهاتف الآخر أولاً.", 14, 0xffd8e1ee, false);
+        hint.setGravity(Gravity.RIGHT);
+        hint.setPadding(0, 0, 0, dp(12));
+        choices.addView(hint, matchWrap());
+
+        AlertDialog chooser = new AlertDialog.Builder(activity)
+                .setTitle("استنساخ الجهاز")
+                .setView(choices)
+                .setNegativeButton("إلغاء", null)
+                .create();
+
+        addCloneChoice(choices, "الصور والفيديو والصوت", "media", chooser);
+        addCloneChoice(choices, "جهات الاتصال", "contacts", chooser);
+        addCloneChoice(choices, "المستندات والملفات", "documents", chooser);
+        addCloneChoice(choices, "كل أنواع الملفات", "all", chooser);
+        chooser.show();
+    }
+
+    private void addCloneChoice(LinearLayout parent, String title, String category, AlertDialog chooser) {
+        TextView choice = label("›    " + title, 16, Color.WHITE, true);
+        choice.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        choice.setPadding(dp(16), dp(15), dp(16), dp(15));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xff192d40);
+        background.setCornerRadius(dp(14));
+        choice.setBackground(background);
+        LinearLayout.LayoutParams params = matchWrap();
+        params.bottomMargin = dp(9);
+        parent.addView(choice, params);
+        choice.setClickable(true);
+        choice.setFocusable(true);
+        choice.setOnClickListener(v -> {
+            chooser.dismiss();
+            if (activeSocket == null && activeBluetoothSocket == null) {
+                showTransferWorkspace();
+                setStatus("اتصل بالهاتف الآخر أولاً، ثم اختر نوع البيانات مرة أخرى");
+                return;
+            }
+            if ("contacts".equals(category)) exportContacts();
+            else chooseFiles(category);
+        });
     }
 
     private void showTransferWorkspace() {
