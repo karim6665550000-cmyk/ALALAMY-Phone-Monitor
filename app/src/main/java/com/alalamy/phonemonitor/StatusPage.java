@@ -51,7 +51,7 @@ class StatusPage extends Page {
                     total / 1073741824.0, Math.round(used * 100f / total))
                 : "مساحة التخزين";
 
-        ui.card(root, "البطارية", batteryLevel, batteryState + " • " + batteryHealth);
+        ui.card(root, "البطارية", batteryLevel, batteryState + " • تقييم النظام: " + batteryHealth);
         ui.card(root, "حرارة البطارية", temperature, "قراءة حساس البطارية في الهاتف");
         ui.card(root, "الذاكرة العشوائية RAM", ram, ramState);
         ui.card(root, "مساحة التخزين", storage, storageDetail);
@@ -75,11 +75,11 @@ class StatusPage extends Page {
         if (battery == null) return "صحة البطارية غير متاحة";
         int health = battery.getIntExtra(BatteryManager.EXTRA_HEALTH, -1);
         switch (health) {
-            case BatteryManager.BATTERY_HEALTH_GOOD: return "حالة البطارية: جيدة";
-            case BatteryManager.BATTERY_HEALTH_OVERHEAT: return "تحذير: حرارة البطارية مرتفعة";
-            case BatteryManager.BATTERY_HEALTH_DEAD: return "تنبيه: البطارية لا تعمل بشكل طبيعي";
-            case BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE: return "تنبيه: جهد البطارية مرتفع";
-            case BatteryManager.BATTERY_HEALTH_COLD: return "تنبيه: درجة حرارة البطارية منخفضة";
+            case BatteryManager.BATTERY_HEALTH_GOOD: return "التقييم المعلن من النظام: جيد";
+            case BatteryManager.BATTERY_HEALTH_OVERHEAT: return "تحذير النظام: حرارة البطارية مرتفعة";
+            case BatteryManager.BATTERY_HEALTH_DEAD: return "تنبيه النظام: حالة البطارية حرجة";
+            case BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE: return "تنبيه النظام: جهد البطارية مرتفع";
+            case BatteryManager.BATTERY_HEALTH_COLD: return "تنبيه النظام: درجة حرارة البطارية منخفضة";
             default: return "صحة البطارية غير محددة من النظام";
         }
     }
