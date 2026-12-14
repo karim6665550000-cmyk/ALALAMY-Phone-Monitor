@@ -252,12 +252,12 @@ public class MainActivity extends Activity {
         String storage = String.format(Locale.getDefault(), "%.1f GB مستخدم • %.1f GB متاح",
                 (fs.getTotalBytes() - fs.getAvailableBytes()) / 1073741824.0,
                 fs.getAvailableBytes() / 1073741824.0);
-        String details = "البطارية: " + charge + " (" + batteryState(battery) + ")\\n"
-                + "حرارة البطارية: " + temperature + "\\n"
-                + "الذاكرة RAM: " + ram + "\\n"
-                + "التخزين: " + storage + "\\n"
-                + "الشبكة: " + networkState() + "\\n"
-                + "الجهاز: " + Build.MANUFACTURER + " " + Build.MODEL + "\\n"
+        String details = "البطارية: " + charge + " (" + batteryState(battery) + ")\n"
+                + "حرارة البطارية: " + temperature + "\n"
+                + "الذاكرة RAM: " + ram + "\n"
+                + "التخزين: " + storage + "\n"
+                + "الشبكة: " + networkState() + "\n"
+                + "الجهاز: " + Build.MANUFACTURER + " " + Build.MODEL + "\n"
                 + "Android: " + Build.VERSION.RELEASE;
         new AlertDialog.Builder(this)
                 .setTitle("حالة الهاتف")
