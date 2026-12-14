@@ -57,8 +57,6 @@ import com.google.zxing.BarcodeFormat;
 import com.google.zxing.EncodeHintType;
 import com.google.zxing.MultiFormatWriter;
 import com.google.zxing.common.BitMatrix;
-import com.journeyapps.barcodescanner.ScanContract;
-import com.journeyapps.barcodescanner.ScanOptions;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -429,16 +427,6 @@ public class FileTransferPage {
 
     private void startQrScanner() {
         try {
-            ScanOptions options = new ScanOptions();
-            options.setDesiredBarcodeFormats(ScanOptions.QR_CODE);
-            options.setPrompt("وجّه الكاميرا إلى رمز الاستقبال في الهاتف الآخر");
-            options.setBeepEnabled(false);
-            options.setOrientationLocked(true);
-            options.setCaptureActivity(com.journeyapps.barcodescanner.CaptureActivity.class);
-            new com.journeyapps.barcodescanner.ScanContract() {
-            };
-            new com.journeyapps.barcodescanner.ScanContract();
-            new com.journeyapps.barcodescanner.ScanContract();
             com.journeyapps.barcodescanner.IntentIntegrator integrator =
                     new com.journeyapps.barcodescanner.IntentIntegrator(activity);
             integrator.setDesiredBarcodeFormats(com.journeyapps.barcodescanner.IntentIntegrator.QR_CODE);
