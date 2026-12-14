@@ -69,6 +69,7 @@ class CleanerPage extends Page {
         root.addView(cleanButton);
         scanStatus = ui.label("الفحص يتم في الخلفية حتى تظل الواجهة مستجيبة.", 11, Ui.MUTED, false);
         root.addView(scanStatus, ui.spaced(0, 8));
+        setBusy(busy, busy ? "هناك عملية فحص أو تنظيف قيد التنفيذ..." : "الفحص يتم في الخلفية حتى تظل الواجهة مستجيبة.");
         root.addView(ui.button("فتح إعدادات تخزين الهاتف", this::openStorageSettings));
 
         ui.card(root, "تنظيف متقدم", "إدارة ملفات التطبيقات الأخرى",
@@ -98,7 +99,10 @@ class CleanerPage extends Page {
             if (external != null) bytes += directorySize(external);
             final long result = bytes;
             mainHandler.post(() -> {
-                if (!visible) return;
+                if (!visible) {
+                    setBusy(false, "اكتملت العملية أثناء وجودك في صفحة أخرى.");
+                    return;
+                }
                 scannedCacheBytes = result;
                 if (cacheValue != null) cacheValue.setText(Ui.size(result) + " قابلة للمراجعة");
                 setBusy(false, result > 0 ? "اكتمل الفحص. راجع الحجم قبل التنظيف." : "لا توجد ملفات كاش قابلة للتنظيف حالياً.");
@@ -145,7 +149,10 @@ class CleanerPage extends Page {
             if (external != null) bytes += directorySize(external);
             final long measured = bytes;
             mainHandler.post(() -> {
-                if (!visible) return;
+                if (!visible) {
+                    setBusy(false, "اكتملت العملية أثناء وجودك في صفحة أخرى.");
+                    return;
+                }
                 scannedCacheBytes = measured;
                 if (cacheValue != null) cacheValue.setText(Ui.size(measured) + " قابلة للمراجعة");
                 setBusy(false, "تم تحديث الفحص.");
@@ -178,7 +185,10 @@ class CleanerPage extends Page {
             if (extAfter != null) remaining += directorySize(extAfter);
             final long left = remaining;
             mainHandler.post(() -> {
-                if (!visible) return;
+                if (!visible) {
+                    setBusy(false, "اكتملت العملية أثناء وجودك في صفحة أخرى.");
+                    return;
+                }
                 scannedCacheBytes = left;
                 if (cacheValue != null) cacheValue.setText(Ui.size(left) + " متبقية");
                 setBusy(false, success ? "اكتمل التنظيف." : "اكتمل التنظيف جزئياً؛ بعض الملفات قيد الاستخدام.");
