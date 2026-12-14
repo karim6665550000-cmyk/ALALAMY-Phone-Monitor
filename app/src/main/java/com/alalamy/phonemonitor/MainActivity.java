@@ -24,8 +24,8 @@ public class MainActivity extends Activity {
     private TextView ramSummary;
     private int current;
 
-    private final String[] names = {"الرئيسية", "الجهاز", "الشبكة", "الاستهلاك", "التنظيف", "التشخيص", "الاختبارات"};
-    private final String[] symbols = {"⌂", "◉", "⌁", "▥", "✦", "⚙", "✓"};
+    private final String[] names = {"الرئيسية", "الجهاز", "الشبكة", "الاستهلاك", "التنظيف", "التشخيص", "الاختبارات", "سماعات"};
+    private final String[] symbols = {"⌂", "◉", "⌁", "▥", "✦", "⚙", "✓", "♫"};
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -35,8 +35,8 @@ public class MainActivity extends Activity {
         ui = new Ui(this);
         pages = new Page[] {
                 new StatusPage(this), new NetworkPage(this),
-                new UsagePage(this), new CleanerPage(this), new DiagnosticsPage(this), new TestsPage(this) };
-        if (state != null) current = Math.max(0, Math.min(6, state.getInt("tab", 0)));
+                new UsagePage(this), new CleanerPage(this), new DiagnosticsPage(this), new TestsPage(this), new BluetoothPage(this) };
+        if (state != null) current = Math.max(0, Math.min(7, state.getInt("tab", 0)));
         buildScreen();
     }
 
@@ -132,8 +132,8 @@ public class MainActivity extends Activity {
         sub.setPadding(0, ui.dp(3), 0, ui.dp(12));
         root.addView(sub);
 
-        TextView cleanCircle = makeText("RAM\nمراقبة الذاكرة", 19, Ui.INK, true);
-        cleanCircle.setGravity(Gravity.CENTER);
+        ramSummary = makeText("RAM\nجارٍ قراءة الذاكرة...", 14, Ui.INK, true);
+        ramSummary.setGravity(Gravity.CENTER);
         GradientDrawable ring = gradient(Color.rgb(13, 25, 48), Color.rgb(20, 17, 48), 1000);
         ring.setStroke(ui.dp(7), Color.rgb(0, 229, 255));
         ramSummary.setBackground(ring);
@@ -157,7 +157,8 @@ public class MainActivity extends Activity {
                 {"سرعة الشبكة", "سرعة الرفع والتنزيل الحالية", "◉", "#A64B12", "2"},
                 {"حالة البطارية", "مستوى الشحن ودرجة الحرارة", "▰", "#008C83", "1"},
                 {"تشخيص الهاتف", "مواصفات تفصيلية وتقرير قابل للمشاركة", "⚙", "#00A6A6", "5"},
-                {"اختبارات المكونات", "الشاشة واللمس والمستشعرات والكاميرات", "✓", "#5B63D8", "6"}
+                {"اختبارات المكونات", "الشاشة واللمس والمستشعرات والكاميرات", "✓", "#5B63D8", "6"},
+                {"سماعات AirPods", "التعرّف على السماعات المقترنة", "♫", "#7656D6", "7"}
         };
         for (int i = 0; i < items.length; i++) {
             if (i % 2 == 0) {
