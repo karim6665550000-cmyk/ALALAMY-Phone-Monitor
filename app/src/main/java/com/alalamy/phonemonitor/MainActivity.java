@@ -143,20 +143,32 @@ public class MainActivity extends Activity {
 
     private void copyIncomingFile(Uri destination) {
         if (pendingIncomingFile == null) return;
-        try (InputStream in = getContentResolver().openInputStream(pendingIncomingFile);
-             OutputStream out = getContentResolver().openOutputStream(destination, "w")) {
-            if (in == null || out == null) throw new IOException("تعذر فتح الملف");
-            byte[] buffer = new byte[65536];
-            int count;
-            while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
-            Toast.makeText(this, "تم حفظ: " + pendingIncomingName, Toast.LENGTH_SHORT).show();
-        } catch (Exception e) {
-            Toast.makeText(this, "تعذر حفظ الملف: " + e.getMessage(), Toast.LENGTH_LONG).show();
-        } finally {
-            pendingIncomingFile = null;
-            incomingFileIndex++;
-            promptNextIncomingSave();
-        }
+        final Uri source = pendingIncomingFile;
+        final String displayName = pendingIncomingName;
+        new Thread(() -> {
+            String error = null;
+            try (InputStream in = getContentResolver().openInputStream(source);
+                 OutputStream out = getContentResolver().openOutputStream(destination, "w")) {
+                if (in == null || out == null) throw new IOException("تعذر فتح الملف");
+                byte[] buffer = new byte[262144];
+                int count;
+                while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                out.flush();
+            } catch (Exception e) {
+                error = e.getMessage() == null ? "خطأ غير معروف" : e.getMessage();
+            }
+            final String resultError = error;
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (resultError == null)
+                    Toast.makeText(this, "تم حفظ: " + displayName, Toast.LENGTH_SHORT).show();
+                else
+                    Toast.makeText(this, "تعذر حفظ الملف: " + resultError, Toast.LENGTH_LONG).show();
+                pendingIncomingFile = null;
+                incomingFileIndex++;
+                promptNextIncomingSave();
+            });
+        }, "alalamy-incoming-copy").start();
     }
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
