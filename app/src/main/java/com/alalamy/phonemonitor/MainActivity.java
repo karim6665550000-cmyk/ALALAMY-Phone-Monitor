@@ -2,6 +2,7 @@ package com.alalamy.phonemonitor;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.ActivityManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -20,6 +21,7 @@ public class MainActivity extends Activity {
     private TextView[] tabs;
     private ScrollView scroll;
     private LinearLayout dashboard;
+    private TextView ramSummary;
     private int current;
 
     private final String[] names = {"الرئيسية", "الجهاز", "الشبكة", "الاستهلاك", "التنظيف", "التشخيص", "الاختبارات"};
@@ -134,14 +136,14 @@ public class MainActivity extends Activity {
         cleanCircle.setGravity(Gravity.CENTER);
         GradientDrawable ring = gradient(Color.rgb(13, 25, 48), Color.rgb(20, 17, 48), 1000);
         ring.setStroke(ui.dp(7), Color.rgb(0, 229, 255));
-        cleanCircle.setBackground(ring);
-        cleanCircle.setElevation(ui.dp(5));
-        cleanCircle.setOnClickListener(v -> open(4));
+        ramSummary.setBackground(ring);
+        ramSummary.setElevation(ui.dp(5));
+        ramSummary.setOnClickListener(v -> open(4));
         LinearLayout.LayoutParams circleParams = new LinearLayout.LayoutParams(ui.dp(204), ui.dp(204));
         circleParams.gravity = Gravity.CENTER_HORIZONTAL;
         circleParams.topMargin = ui.dp(12);
         circleParams.bottomMargin = ui.dp(20);
-        root.addView(cleanCircle, circleParams);
+        root.addView(ramSummary, circleParams);
 
         addSection(root, "أدوات الهاتف");
         LinearLayout row = null;
@@ -155,7 +157,6 @@ public class MainActivity extends Activity {
                 {"سرعة الشبكة", "سرعة الرفع والتنزيل الحالية", "◉", "#A64B12", "2"},
                 {"حالة البطارية", "مستوى الشحن ودرجة الحرارة", "▰", "#008C83", "1"},
                 {"تشخيص الهاتف", "مواصفات تفصيلية وتقرير قابل للمشاركة", "⚙", "#00A6A6", "5"},
-                {"اختبارات المكونات", "الشاشة واللمس والمستشعرات والكاميرات", "✓", "#5B63D8", "6"},
                 {"اختبارات المكونات", "الشاشة واللمس والمستشعرات والكاميرات", "✓", "#5B63D8", "6"}
         };
         for (int i = 0; i < items.length; i++) {
