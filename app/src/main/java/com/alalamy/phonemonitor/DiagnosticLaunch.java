@@ -13,6 +13,8 @@ import android.os.Environment;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.RadialGradient;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
@@ -37,7 +39,7 @@ public final class DiagnosticLaunch {
         root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 new int[]{Color.rgb(5, 18, 36), Color.rgb(4, 8, 17), Color.rgb(0, 35, 48)}));
 
-        CodeRainView rain = new CodeRainView(activity);
+        AmbientScanView rain = new AmbientScanView(activity);
         android.widget.FrameLayout frame = new android.widget.FrameLayout(activity);
         frame.addView(rain, new android.widget.FrameLayout.LayoutParams(-1, -1));
 
@@ -150,7 +152,7 @@ public final class DiagnosticLaunch {
         }
     }
 
-    private static final class CodeRainView extends View {
+    private static final class AmbientScanView extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Handler handler = new Handler(Looper.getMainLooper());
         private float offset;
@@ -163,7 +165,7 @@ public final class DiagnosticLaunch {
                 handler.postDelayed(this, 45);
             }
         };
-        CodeRainView(Activity a) {
+        AmbientScanView(Activity a) {
             super(a);
             paint.setTypeface(Typeface.create("monospace", Typeface.BOLD));
             paint.setTextSize(dp(a, 10));
@@ -173,23 +175,39 @@ public final class DiagnosticLaunch {
         @Override protected void onDetachedFromWindow() { stop(); super.onDetachedFromWindow(); }
         @Override protected void onDraw(Canvas canvas) {
             super.onDraw(canvas);
-            canvas.drawColor(Color.rgb(3, 9, 18));
-            float stepX = dp(getContext(), 48), stepY = dp(getContext(), 24);
-            String[] tokens = {"01AF", "0x7B", "1010", "SCAN", "RAM", "SYS", "A9C2", "0101"};
-            for (int col = 0; col < getWidth() / stepX + 2; col++) {
-                float x = col * stepX + dp(getContext(), 4);
-                for (int row = -2; row < getHeight() / stepY + 3; row++) {
-                    int idx = Math.abs((col * 3 + row * 5) % tokens.length);
-                    float y = row * stepY + (offset % stepY);
-                    paint.setColor((row + col) % 4 == 0 ? Color.argb(145, 0, 220, 190)
-                            : Color.argb(82, 50, 135, 190));
-                    canvas.drawText(tokens[idx], x, y, paint);
-                }
-            }
-            paint.setColor(Color.argb(28, 0, 195, 220));
+            int w = getWidth(), h = getHeight();
+            if (w <= 0 || h <= 0) return;
+            canvas.drawColor(Color.rgb(4, 10, 19));
+
+            // Soft ambient illumination instead of the artificial falling-code effect.
+            paint.setShader(new RadialGradient(w * 0.5f, h * 0.43f,
+                    Math.max(w, h) * 0.72f,
+                    new int[]{Color.argb(42, 0, 170, 190), Color.argb(14, 18, 75, 112),
+                            Color.argb(0, 0, 0, 0)},
+                    null, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, 0, w, h, paint);
+            paint.setShader(null);
+
+            // Very subtle technical grid.
+            paint.setStrokeWidth(dp(getContext(), 0.6f));
+            paint.setColor(Color.argb(13, 125, 190, 215));
+            float grid = dp(getContext(), 34);
+            for (float x = 0; x < w; x += grid) canvas.drawLine(x, 0, x, h, paint);
+            for (float y = 0; y < h; y += grid) canvas.drawLine(0, y, w, y, paint);
+
+            // A restrained scan beam moves across the background.
+            float scanY = (offset * 2.2f) % (h + dp(getContext(), 90)) - dp(getContext(), 45);
+            paint.setShader(new android.graphics.LinearGradient(0, scanY - dp(getContext(), 24),
+                    0, scanY + dp(getContext(), 24),
+                    new int[]{Color.TRANSPARENT, Color.argb(17, 0, 220, 205),
+                            Color.argb(25, 0, 220, 205), Color.TRANSPARENT},
+                    null, Shader.TileMode.CLAMP));
+            canvas.drawRect(0, scanY - dp(getContext(), 24), w,
+                    scanY + dp(getContext(), 24), paint);
+            paint.setShader(null);
+            paint.setColor(Color.argb(32, 0, 205, 195));
             paint.setStrokeWidth(dp(getContext(), 1));
-            for (int y = 0; y < getHeight(); y += dp(getContext(), 5))
-                canvas.drawLine(0, y, getWidth(), y, paint);
+            canvas.drawLine(0, scanY, w, scanY, paint);
         }
     }
 }
