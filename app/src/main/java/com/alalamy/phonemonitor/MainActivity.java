@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
         brand.setGravity(Gravity.RIGHT);
         TextView tagline = label("مركز العناية الذكية بالهاتف", 14, muted, false);
         tagline.setGravity(Gravity.RIGHT);
-        TextView edition = label("ALALAMY PHONE CARE  •  1.2.0", 10, accent, true);
+        TextView edition = label("ALALAMY PHONE CARE  •  1.3.0", 10, accent, true);
         edition.setGravity(Gravity.RIGHT);
         header.addView(brand);
         header.addView(tagline);
@@ -120,7 +120,7 @@ public class MainActivity extends Activity {
                 () -> openSettings(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS, Settings.ACTION_APPLICATION_SETTINGS));
         addAction(page, "توفير البطارية", "إعدادات توفير الطاقة واستهلاك البطارية", "فتح", blue,
                 () -> openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS, Settings.ACTION_SETTINGS));
-        addAction(page, "اختبار مكونات الهاتف", "الشاشة واللمس والمستشعرات والكاميرات", "فحص", accent,
+        addAction(page, "اختبارات مكونات الهاتف", "الشاشة واللمس وفتح الكاميرا وعرض المستشعرات", "فحص", accent,
                 () -> new TestsPage(this).show());
         addAction(page, "فحص Wi-Fi", "عرض إعدادات الشبكة والاتصال بشكل آمن", "شبكة", blue,
                 () -> openSettings(Settings.ACTION_WIFI_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS));
