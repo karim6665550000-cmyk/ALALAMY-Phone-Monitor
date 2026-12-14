@@ -140,9 +140,11 @@ final class CleanerPage {
             boolean ok = true;
             try {
                 long before = totalCacheBytes();
-                deleteChildren(activity.getCacheDir());
+                ok &= deleteChildren(activity.getCacheDir());
                 File[] external = activity.getExternalCacheDirs();
-                if (external != null) for (File dir : external) if (dir != null) deleteChildren(dir);
+                if (external != null) {
+                    for (File dir : external) if (dir != null) ok &= deleteChildren(dir);
+                }
                 reclaimed = Math.max(0, before - totalCacheBytes());
             } catch (Exception e) {
                 ok = false;
@@ -192,19 +194,30 @@ final class CleanerPage {
         return size;
     }
 
-    private void deleteChildren(File directory) {
-        if (directory == null || !directory.isDirectory()) return;
+    private boolean deleteChildren(File directory) {
+        if (directory == null || !directory.exists()) return true;
+        if (!directory.isDirectory()) return false;
         File[] children = directory.listFiles();
-        if (children != null) for (File child : children) deleteRecursively(child);
+        if (children == null) return !directory.exists() || directory.list().length == 0;
+        boolean success = true;
+        for (File child : children) success &= deleteRecursively(child);
+        return success;
     }
 
-    private void deleteRecursively(File file) {
-        if (file == null) return;
+    private boolean deleteRecursively(File file) {
+        if (file == null || !file.exists()) return true;
+        boolean success = true;
         if (file.isDirectory()) {
             File[] children = file.listFiles();
-            if (children != null) for (File child : children) deleteRecursively(child);
+            if (children == null) return false;
+            for (File child : children) success &= deleteRecursively(child);
         }
-        try { file.delete(); } catch (SecurityException ignored) { }
+        try {
+            if (file.exists() && !file.delete()) success = false;
+        } catch (SecurityException ignored) {
+            success = false;
+        }
+        return success;
     }
 
     private void openSetting(String action) {
