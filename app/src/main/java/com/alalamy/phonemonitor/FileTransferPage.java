@@ -1,108 +1,477 @@
 package com.alalamy.phonemonitor;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothServerSocket;
+import android.bluetooth.BluetoothSocket;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
-import android.database.Cursor;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.net.Uri;
-import android.provider.OpenableColumns;
+import android.net.wifi.p2p.WifiP2pConfig;
+import android.net.wifi.p2p.WifiP2pDevice;
+import android.net.wifi.p2p.WifiP2pDeviceList;
+import android.net.wifi.p2p.WifiP2pInfo;
+import android.net.wifi.p2p.WifiP2pManager;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import java.util.ArrayList;
 
-/** User-driven file sharing through Android's secure system chooser. */
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.util.ArrayList;
+import java.util.UUID;
+
+/** Direct, user-approved peer-to-peer file transfer over Wi-Fi Direct and Bluetooth RFCOMM. */
 public class FileTransferPage {
+    private static final int PICK_SEND = 7101, PICK_SAVE = 7105, ENABLE_BT = 7104;
+    private static final int PORT = 8988;
+    private static final UUID BT_UUID = UUID.fromString("7a4f1c20-4d7b-4e3d-9c62-5d11b8d4a921");
     private final Activity activity;
-    private final int bg = Color.rgb(7,11,19), panel = Color.rgb(17,25,39);
-    private final int white = Color.rgb(241,246,253), muted = Color.rgb(151,166,187);
-    private static final int PICK_FILES = 7101;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private Dialog dialog;
+    private TextView status, devicesText, progressText;
+    private LinearLayout deviceList;
+    private WifiP2pManager wifiManager;
+    private WifiP2pManager.Channel wifiChannel;
+    private BroadcastReceiver wifiReceiver, btReceiver;
+    private boolean wifiReceiverRegistered, btReceiverRegistered;
+    private final ArrayList<WifiP2pDevice> wifiPeers = new ArrayList<>();
+    private final ArrayList<BluetoothDevice> bluetoothPeers = new ArrayList<>();
+    private BluetoothAdapter bluetooth;
+    private volatile Socket activeSocket;
+    private volatile BluetoothSocket activeBluetoothSocket;
+    private volatile boolean closed;
+    private Thread serverThread;
+    private File receivedTemp;
+    private String receivedName;
 
     public FileTransferPage(Activity activity) { this.activity = activity; }
 
     public void show() {
-        LinearLayout page = new LinearLayout(activity);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(20), dp(22), dp(20), dp(22));
-        page.setBackgroundColor(bg);
+        closed = false;
+        LinearLayout root = new LinearLayout(activity);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(18), dp(18), dp(18), dp(18));
+        root.setBackgroundColor(Color.rgb(7,11,19));
+        ScrollView scroll = new ScrollView(activity);
+        scroll.setFillViewport(true);
+        LinearLayout content = new LinearLayout(activity);
+        content.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(content);
 
-        TextView title = label("نقل الملفات", 23, white, true);
-        page.addView(title);
-        TextView intro = label("إرسال واستقبال الصور والفيديوهات والمستندات والملفات بموافقتك.", 14, muted, false);
-        intro.setPadding(0, dp(10), 0, dp(18));
-        page.addView(intro);
+        addText(content, "نقل الملفات المباشر", 23, Color.WHITE, true);
+        addText(content, "اتصال هاتف بهاتف من داخل التطبيق • بدون إنترنت • موافقة الطرفين", 13, 0xff9aaabe, false);
+        status = addText(content, "الحالة: غير متصل", 14, 0xff00d6c0, true);
+        progressText = addText(content, "جاهز للاتصال", 12, 0xff9aaabe, false);
 
-        addCard(page, "إرسال ملفات", "اختار ملف أو أكثر، ثم اختر Bluetooth أو Wi-Fi Direct أو أي وسيلة مشاركة متاحة على هاتفك.", "اختيار الملفات", () -> {
-            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            pick.setType("*/*");
-            pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-            pick.addCategory(Intent.CATEGORY_OPENABLE);
-            activity.startActivityForResult(pick, PICK_FILES);
+        addButton(content, "بحث عن أجهزة Wi-Fi Direct", () -> startWifiDiscovery());
+        addButton(content, "بحث عن أجهزة Bluetooth", () -> startBluetoothDiscovery());
+        addButton(content, "ابدأ استقبال عبر Bluetooth", () -> startBluetoothServer());
+        addButton(content, "استقبال عبر Wi-Fi Direct", () -> startWifiServerIfOwner());
+
+        addText(content, "الأجهزة القريبة", 17, Color.WHITE, true);
+        deviceList = new LinearLayout(activity);
+        deviceList.setOrientation(LinearLayout.VERTICAL);
+        content.addView(deviceList);
+        addButton(content, "إرسال ملف أو مجموعة ملفات", () -> chooseFiles());
+        addButton(content, "قطع الاتصال", () -> disconnect());
+        addText(content, "يتم النقل مباشرة بين الجهازين بعد الاتصال. الملفات المستلمة لا تُفتح تلقائيًا؛ ستختار مكان حفظها بنفسك.", 12, 0xff9aaabe, false);
+
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        dialog = new AlertDialog.Builder(activity).setTitle("فخرى العالمى • نقل الملفات")
+                .setView(root).setNegativeButton("إغلاق", (d,w) -> cleanup()).create();
+        dialog.setOnDismissListener(d -> cleanup());
+        dialog.show();
+        dialog.getWindow().setLayout(-1, (int)(activity.getResources().getDisplayMetrics().heightPixels * 0.88f));
+        setupWifiDirect();
+        setupBluetoothReceiver();
+        refreshDevices();
+    }
+
+    private void setupWifiDirect() {
+        wifiManager = (WifiP2pManager) activity.getSystemService(Context.WIFI_P2P_SERVICE);
+        if (wifiManager == null) { setStatus("Wi-Fi Direct غير مدعوم على هذا الهاتف"); return; }
+        wifiChannel = wifiManager.initialize(activity, Looper.getMainLooper(), () -> setStatus("انقطع اتصال Wi-Fi Direct بالنظام"));
+        wifiReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                String action = intent.getAction();
+                if (WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION) {
+                    if (hasWifiPermission()) wifiManager.requestPeers(wifiChannel, peers -> showWifiPeers(peers));
+                } else if (WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION) {
+                    if (hasWifiPermission()) wifiManager.requestConnectionInfo(wifiChannel, info -> onWifiConnection(info));
+                } else if (WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION) {
+                    int state = intent.getIntExtra(WifiP2pManager.EXTRA_WIFI_STATE, -1);
+                    setStatus(state == WifiP2pManager.WIFI_P2P_STATE_ENABLED ? "Wi-Fi Direct جاهز" : "فعّل Wi-Fi من إعدادات الهاتف");
+                }
+            }
+        };
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(WifiP2pManager.WIFI_P2P_STATE_CHANGED_ACTION);
+        filter.addAction(WifiP2pManager.WIFI_P2P_PEERS_CHANGED_ACTION);
+        filter.addAction(WifiP2pManager.WIFI_P2P_CONNECTION_CHANGED_ACTION);
+        try {
+            if (Build.VERSION.SDK_INT >= 33) activity.registerReceiver(wifiReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            else activity.registerReceiver(wifiReceiver, filter);
+            wifiReceiverRegistered = true;
+        } catch (Exception ignored) { }
+    }
+
+    private boolean hasWifiPermission() {
+        if (Build.VERSION.SDK_INT >= 33)
+            return activity.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED;
+        if (Build.VERSION.SDK_INT >= 23)
+            return activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        return true;
+    }
+
+    private void startWifiDiscovery() {
+        if (wifiManager == null) { setupWifiDirect(); if (wifiManager == null) return; }
+        if (!hasWifiPermission()) {
+            String permission = Build.VERSION.SDK_INT >= 33 ? Manifest.permission.NEARBY_WIFI_DEVICES : Manifest.permission.ACCESS_FINE_LOCATION;
+            activity.requestPermissions(new String[]{permission}, 7110);
+            setStatus("اسمح بصلاحية الأجهزة القريبة ثم اضغط بحث مرة أخرى");
+            return;
+        }
+        setStatus("جارٍ البحث عن أجهزة Wi-Fi Direct…");
+        wifiManager.discoverPeers(wifiChannel, new WifiP2pManager.ActionListener() {
+            public void onSuccess() { setStatus("بدأ البحث عن أجهزة Wi-Fi Direct"); }
+            public void onFailure(int reason) { setStatus("تعذر البحث. تحقق من تشغيل Wi-Fi والصلاحية."); }
         });
+    }
 
-        addCard(page, "استقبال ملفات", "استقبل ملفًا من قائمة المشاركة في الجهاز الآخر باختيار «العالمي». سيطلب التطبيق منك تحديد مكان الحفظ قبل نسخ الملف.", "طريقة الاستقبال", () -> new AlertDialog.Builder(activity)
-                .setTitle("استقبال ملف")
-                .setMessage("من الجهاز المرسل افتح الملف واضغط مشاركة، ثم اختر «العالمي». بعد وصول الملف ستحدد مكان حفظه بنفسك. ويمكنك استخدام Bluetooth أو Wi-Fi Direct من إعدادات الجهازين.")
-                .setPositiveButton("إعدادات Bluetooth", (d,w) -> {
-                    try { activity.startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)); }
-                    catch (Exception e) { Toast.makeText(activity, "الإعداد غير متاح", Toast.LENGTH_SHORT).show(); }
-                }).setNegativeButton("إغلاق", null).show());
+    private void showWifiPeers(WifiP2pDeviceList list) {
+        wifiPeers.clear();
+        wifiPeers.addAll(list.getDeviceList());
+        refreshDevices();
+    }
 
-        TextView note = label("ملاحظة: طرق النقل المتاحة تعتمد على الجهاز وإصدار Android. لا يبدأ أي استقبال أو إرسال في الخلفية، ولا يتم فتح الملفات المستلمة تلقائيًا.", 12, muted, false);
-        note.setPadding(dp(4), dp(16), dp(4), 0);
-        page.addView(note);
+    private void onWifiConnection(WifiP2pInfo info) {
+        if (info == null || !info.groupFormed) return;
+        setStatus(info.isGroupOwner ? "متصل عبر Wi-Fi Direct • هذا الهاتف يستقبل" : "متصل عبر Wi-Fi Direct • جارٍ فتح قناة النقل");
+        if (info.isGroupOwner) startTcpServer();
+        else connectTcpClient(info.groupOwnerAddress.getHostAddress());
+    }
 
-        new AlertDialog.Builder(activity).setTitle("فخرى العالمى • نقل الملفات")
-                .setView(page).setNegativeButton("إغلاق", null).show();
+    private void startWifiServerIfOwner() {
+        if (wifiManager == null || !hasWifiPermission()) { startWifiDiscovery(); return; }
+        wifiManager.requestConnectionInfo(wifiChannel, info -> {
+            if (info != null && info.groupFormed && info.isGroupOwner) startTcpServer();
+            else setStatus("ابدأ البحث ثم اتصل بجهاز. أحد الهاتفين سيصبح مستضيف الاتصال تلقائيًا.");
+        });
+    }
+
+    private void startTcpServer() {
+        if (serverThread != null && serverThread.isAlive()) return;
+        serverThread = new Thread(() -> {
+            try (java.net.ServerSocket server = new java.net.ServerSocket(PORT)) {
+                setStatus("بانتظار ملف عبر Wi-Fi Direct…");
+                while (!closed) {
+                    Socket socket = server.accept();
+                    activeSocket = socket;
+                    receiveFrom(socket.getInputStream());
+                }
+            } catch (Exception e) { if (!closed) setStatus("تعذر استقبال Wi-Fi Direct: " + e.getMessage()); }
+        }, "alalamy-wifi-server");
+        serverThread.start();
+    }
+
+    private void connectTcpClient(String host) {
+        new Thread(() -> {
+            try {
+                Socket socket = new Socket();
+                socket.connect(new InetSocketAddress(host, PORT), 12000);
+                activeSocket = socket;
+                setStatus("تم الاتصال عبر Wi-Fi Direct");
+            } catch (Exception e) { setStatus("تعذر فتح قناة Wi-Fi Direct؛ جرّب استقبال Wi-Fi على الهاتف الآخر."); }
+        }, "alalamy-wifi-client").start();
+    }
+
+    private void setupBluetoothReceiver() {
+        bluetooth = BluetoothAdapter.getDefaultAdapter();
+        if (bluetooth == null) { setStatus("Bluetooth غير مدعوم"); return; }
+        btReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context context, Intent intent) {
+                if (BluetoothDevice.ACTION_FOUND.equals(intent.getAction())) {
+                    BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+                    if (device != null && !containsBt(device)) { bluetoothPeers.add(device); refreshDevices(); }
+                } else if (BluetoothAdapter.ACTION_DISCOVERY_FINISHED.equals(intent.getAction())) {
+                    setStatus("انتهى البحث عن أجهزة Bluetooth");
+                }
+            }
+        };
+        IntentFilter filter = new IntentFilter(BluetoothDevice.ACTION_FOUND);
+        filter.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED);
+        try {
+            if (Build.VERSION.SDK_INT >= 33) activity.registerReceiver(btReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            else activity.registerReceiver(btReceiver, filter);
+            btReceiverRegistered = true;
+        } catch (Exception ignored) { }
+    }
+
+    private boolean hasBtPermission() {
+        return Build.VERSION.SDK_INT < 31 ||
+                (activity.checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) == PackageManager.PERMISSION_GRANTED &&
+                 activity.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED);
+    }
+
+    private void startBluetoothDiscovery() {
+        if (bluetooth == null) { setStatus("Bluetooth غير متاح"); return; }
+        if (Build.VERSION.SDK_INT >= 31 && !hasBtPermission()) {
+            activity.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT}, 7111);
+            setStatus("اسمح بصلاحية Bluetooth ثم اضغط البحث مرة أخرى");
+            return;
+        }
+        if (!bluetooth.isEnabled()) {
+            activity.startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), ENABLE_BT);
+            return;
+        }
+        bluetoothPeers.clear();
+        try {
+            bluetoothPeers.addAll(bluetooth.getBondedDevices());
+            if (bluetooth.isDiscovering()) bluetooth.cancelDiscovery();
+            bluetooth.startDiscovery();
+            setStatus("جارٍ البحث عن أجهزة Bluetooth. اختر جهازًا من القائمة.");
+            refreshDevices();
+        } catch (SecurityException e) { setStatus("صلاحية Bluetooth غير متاحة"); }
+    }
+
+    private boolean containsBt(BluetoothDevice candidate) {
+        for (BluetoothDevice d : bluetoothPeers) if (d.getAddress().equals(candidate.getAddress())) return true;
+        return false;
+    }
+
+    private void startBluetoothServer() {
+        if (bluetooth == null) { setStatus("Bluetooth غير مدعوم"); return; }
+        if (Build.VERSION.SDK_INT >= 31 && !hasBtPermission()) {
+            activity.requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN}, 7111);
+            setStatus("اسمح بصلاحية Bluetooth ثم اضغط استقبال مرة أخرى");
+            return;
+        }
+        if (!bluetooth.isEnabled()) {
+            activity.startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE), ENABLE_BT);
+            return;
+        }
+        new Thread(() -> {
+            try (BluetoothServerSocket server = bluetooth.listenUsingRfcommWithServiceRecord("ALALAMY Phone Transfer", BT_UUID)) {
+                setStatus("Bluetooth جاهز • افتح البحث من الهاتف الآخر واختر هذا الجهاز");
+                BluetoothSocket socket = server.accept();
+                activeBluetoothSocket = socket;
+                setStatus("تم الاتصال عبر Bluetooth");
+                receiveFrom(socket.getInputStream());
+            } catch (Exception e) { if (!closed) setStatus("تعذر استقبال Bluetooth: " + e.getMessage()); }
+        }, "alalamy-bt-server").start();
+    }
+
+    private void connectBluetooth(BluetoothDevice device) {
+        if (bluetooth.isDiscovering()) bluetooth.cancelDiscovery();
+        new Thread(() -> {
+            try {
+                BluetoothSocket socket = device.createRfcommSocketToServiceRecord(BT_UUID);
+                socket.connect();
+                activeBluetoothSocket = socket;
+                setStatus("متصل عبر Bluetooth مع " + safeName(device));
+            } catch (Exception e) { setStatus("تعذر الاتصال. تأكد من تشغيل الاستقبال على الهاتف الآخر واقتران الجهازين."); }
+        }, "alalamy-bt-client").start();
+    }
+
+    private void refreshDevices() {
+        if (deviceList == null) return;
+        deviceList.removeAllViews();
+        for (WifiP2pDevice d : wifiPeers) {
+            String name = d.deviceName == null || d.deviceName.isEmpty() ? "جهاز Wi-Fi Direct" : d.deviceName;
+            addDevice(name + " • Wi-Fi Direct", () -> connectWifi(d));
+        }
+        for (BluetoothDevice d : bluetoothPeers) addDevice(safeName(d) + " • Bluetooth", () -> connectBluetooth(d));
+        if (wifiPeers.isEmpty() && bluetoothPeers.isEmpty())
+            addText(deviceList, "لم يتم العثور على أجهزة بعد. شغّل البحث على الهاتفين.", 12, 0xff9aaabe, false);
+    }
+
+    private void connectWifi(WifiP2pDevice device) {
+        if (!hasWifiPermission()) { startWifiDiscovery(); return; }
+        WifiP2pConfig config = new WifiP2pConfig();
+        config.deviceAddress = device.deviceAddress;
+        setStatus("جارٍ الاتصال بـ " + device.deviceName);
+        wifiManager.connect(wifiChannel, config, new WifiP2pManager.ActionListener() {
+            public void onSuccess() { setStatus("طلب الاتصال أُرسل. وافق على الهاتف الآخر إذا طُلب."); }
+            public void onFailure(int reason) { setStatus("فشل الاتصال. أعد البحث وحاول مرة أخرى."); }
+        });
+    }
+
+    private void chooseFiles() {
+        if (activeSocket == null && activeBluetoothSocket == null) {
+            setStatus("اتصل بهاتف آخر أولًا قبل اختيار الملفات");
+            return;
+        }
+        Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        pick.setType("*/*");
+        pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        pick.addCategory(Intent.CATEGORY_OPENABLE);
+        activity.startActivityForResult(pick, PICK_SEND);
     }
 
     public void onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (requestCode != PICK_FILES || resultCode != Activity.RESULT_OK || data == null) return;
-        ArrayList<Uri> uris = new ArrayList<>();
-        if (data.getClipData() != null) {
-            for (int i=0; i<data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
-        } else if (data.getData() != null) uris.add(data.getData());
-        if (uris.isEmpty()) return;
-        Intent send = new Intent(uris.size() == 1 ? Intent.ACTION_SEND : Intent.ACTION_SEND_MULTIPLE);
-        send.setType("*/*");
-        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        if (uris.size() == 1) send.putExtra(Intent.EXTRA_STREAM, uris.get(0));
-        else send.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
-        send.setClipData(data.getClipData());
-        if (send.getClipData() == null && uris.size() == 1) {
-            android.content.ClipData clip = android.content.ClipData.newUri(activity.getContentResolver(), "ملف", uris.get(0));
-            send.setClipData(clip);
+        if (requestCode == ENABLE_BT && resultCode == Activity.RESULT_OK) {
+            setStatus("Bluetooth مفعّل. ابدأ البحث أو الاستقبال.");
+            return;
         }
-        activity.startActivity(Intent.createChooser(send, "إرسال الملفات عبر Bluetooth أو Wi-Fi أو تطبيق آخر"));
+        if (requestCode == PICK_SAVE && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+            saveReceived(data.getData());
+            return;
+        }
+        if (requestCode != PICK_SEND || resultCode != Activity.RESULT_OK || data == null) return;
+        ArrayList<Uri> files = new ArrayList<>();
+        if (data.getClipData() != null) for (int i=0;i<data.getClipData().getItemCount();i++) files.add(data.getClipData().getItemAt(i).getUri());
+        else if (data.getData() != null) files.add(data.getData());
+        for (Uri uri : files) sendFile(uri);
     }
 
-    private void addCard(LinearLayout parent, String title, String body, String action, Runnable click) {
-        LinearLayout card = new LinearLayout(activity);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(16), dp(16), dp(16));
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(panel); shape.setCornerRadius(dp(18));
-        card.setBackground(shape);
-        TextView h = label(title, 17, white, true); card.addView(h);
-        TextView desc = label(body, 13, muted, false);
-        desc.setPadding(0, dp(8), 0, dp(13)); card.addView(desc);
-        TextView button = label(action + "  ›", 14, Color.rgb(0,210,190), true);
-        button.setGravity(Gravity.CENTER);
-        button.setPadding(dp(10), dp(10), dp(10), dp(10));
-        button.setBackground(round(Color.rgb(25,48,62)));
-        button.setOnClickListener(v -> click.run()); card.addView(button);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2); p.bottomMargin=dp(12);
-        parent.addView(card,p);
+    private void sendFile(Uri uri) {
+        new Thread(() -> {
+            try {
+                String name = "shared_file";
+                long size = -1;
+                android.database.Cursor cursor = activity.getContentResolver().query(uri, null, null, null, null);
+                if (cursor != null) {
+                    try {
+                        if (cursor.moveToFirst()) {
+                            int ni = cursor.getColumnIndex("_display_name");
+                            int si = cursor.getColumnIndex("_size");
+                            if (ni >= 0) name = cursor.getString(ni);
+                            if (si >= 0) size = cursor.getLong(si);
+                        }
+                    } finally { cursor.close(); }
+                }
+                OutputStream raw = activeBluetoothSocket != null && activeBluetoothSocket.isConnected()
+                        ? activeBluetoothSocket.getOutputStream() : activeSocket.getOutputStream();
+                DataOutputStream out = new DataOutputStream(raw);
+                out.writeUTF(name); out.writeLong(size); out.flush();
+                try (InputStream in = activity.getContentResolver().openInputStream(uri)) {
+                    if (in == null) throw new java.io.IOException("تعذر قراءة الملف");
+                    byte[] buffer = new byte[32768]; int count; long sent = 0;
+                    while ((count = in.read(buffer)) != -1) { out.write(buffer,0,count); sent += count; final long current=sent; main.post(() -> progressText.setText("تم إرسال " + human(current))); }
+                    out.flush();
+                }
+                setStatus("اكتمل إرسال: " + name);
+            } catch (Exception e) { setStatus("فشل الإرسال: " + e.getMessage()); }
+        }, "alalamy-send-file").start();
     }
-    private TextView label(String s,int size,int color,boolean bold) {
-        TextView v=new TextView(activity); v.setText(s); v.setTextSize(size); v.setTextColor(color);
-        v.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL)); return v;
+
+    private void receiveFrom(InputStream stream) {
+        try {
+            DataInputStream in = new DataInputStream(stream);
+            while (!closed) {
+                String name = in.readUTF();
+                long size = in.readLong();
+                receivedName = new File(name).getName();
+                receivedTemp = File.createTempFile("alalamy_receive_", ".tmp", activity.getCacheDir());
+                try (FileOutputStream out = new FileOutputStream(receivedTemp)) {
+                    byte[] buffer = new byte[32768]; long remaining = size; int count;
+                    if (size < 0) {
+                        while ((count=in.read(buffer))!=-1) out.write(buffer,0,count);
+                    } else {
+                        while (remaining > 0 && (count=in.read(buffer,0,(int)Math.min(buffer.length,remaining)))!=-1) {
+                            out.write(buffer,0,count); remaining -= count;
+                            final long done=size-remaining; main.post(() -> progressText.setText("تم الاستقبال " + human(done) + " / " + human(size)));
+                        }
+                        if (remaining != 0) throw new java.io.IOException("انقطع الاتصال قبل اكتمال الملف");
+                    }
+                }
+                main.post(() -> askSaveReceived());
+            }
+        } catch (Exception e) { if (!closed) setStatus("انتهى الاستقبال أو انقطع الاتصال: " + e.getMessage()); }
     }
-    private GradientDrawable round(int color) { GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(12)); return d; }
+
+    private void askSaveReceived() {
+        if (activity.isFinishing() || receivedTemp == null) return;
+        setStatus("وصل الملف: " + receivedName);
+        new AlertDialog.Builder(activity).setTitle("حفظ الملف المستلم")
+                .setMessage("تم استقبال " + receivedName + " بنجاح. اختر مكان الحفظ.")
+                .setPositiveButton("اختيار مكان الحفظ", (d,w) -> {
+                    Intent save = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    save.addCategory(Intent.CATEGORY_OPENABLE);
+                    save.setType("*/*");
+                    save.putExtra(Intent.EXTRA_TITLE, receivedName);
+                    activity.startActivityForResult(save, PICK_SAVE);
+                }).setNegativeButton("حذف الملف", (d,w) -> {
+                    if (receivedTemp != null) receivedTemp.delete();
+                    receivedTemp = null;
+                }).show();
+    }
+
+    private void saveReceived(Uri destination) {
+        if (receivedTemp == null) return;
+        try (InputStream in = new FileInputStream(receivedTemp);
+             OutputStream out = activity.getContentResolver().openOutputStream(destination, "w")) {
+            if (out == null) throw new java.io.IOException("تعذر فتح مكان الحفظ");
+            byte[] buffer=new byte[32768]; int count;
+            while ((count=in.read(buffer))!=-1) out.write(buffer,0,count);
+            receivedTemp.delete(); receivedTemp=null;
+            setStatus("تم حفظ الملف بنجاح");
+        } catch (Exception e) { setStatus("تعذر حفظ الملف: " + e.getMessage()); }
+    }
+
+    private void disconnect() {
+        try { if (activeSocket != null) activeSocket.close(); } catch (Exception ignored) {}
+        try { if (activeBluetoothSocket != null) activeBluetoothSocket.close(); } catch (Exception ignored) {}
+        activeSocket=null; activeBluetoothSocket=null;
+        setStatus("تم قطع الاتصال");
+    }
+
+    private void cleanup() {
+        closed=true; disconnect();
+        try { if (bluetooth != null && bluetooth.isDiscovering() && hasBtPermission()) bluetooth.cancelDiscovery(); } catch (Exception ignored) {}
+        try { if (wifiReceiverRegistered) activity.unregisterReceiver(wifiReceiver); } catch (Exception ignored) {}
+        try { if (btReceiverRegistered) activity.unregisterReceiver(btReceiver); } catch (Exception ignored) {}
+        wifiReceiverRegistered=false; btReceiverRegistered=false;
+        if (receivedTemp != null) { receivedTemp.delete(); receivedTemp=null; }
+    }
+
+    private String safeName(BluetoothDevice d) {
+        try { String n=d.getName(); return n==null?"جهاز Bluetooth":n; }
+        catch (SecurityException e) { return "جهاز Bluetooth"; }
+    }
+    private String human(long bytes) {
+        if(bytes<1024) return bytes+" B";
+        if(bytes<1024*1024) return String.format("%.1f KB",bytes/1024.0);
+        return String.format("%.1f MB",bytes/1048576.0);
+    }
+    private void setStatus(String text) { main.post(() -> { if(status!=null) status.setText("الحالة: "+text); }); }
+    private TextView addText(LinearLayout p,String s,int size,int color,boolean bold) {
+        TextView t=new TextView(activity); t.setText(s); t.setTextSize(size); t.setTextColor(color);
+        t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));
+        t.setPadding(0,dp(8),0,dp(8)); p.addView(t); return t;
+    }
+    private void addButton(LinearLayout p,String s,Runnable action) {
+        TextView b=addText(p,s,14,0xff00d6c0,true); b.setGravity(Gravity.CENTER);
+        GradientDrawable d=new GradientDrawable(); d.setColor(0xff192d40); d.setCornerRadius(dp(12)); b.setBackground(d);
+        b.setOnClickListener(v -> action.run());
+    }
+    private void addDevice(String name,Runnable action) {
+        TextView item=addText(deviceList,name+"   •   اتصال",13,Color.WHITE,true);
+        item.setBackgroundColor(0xff172334); item.setOnClickListener(v -> action.run());
+    }
     private int dp(int n) { return Math.round(n*activity.getResources().getDisplayMetrics().density); }
 }
